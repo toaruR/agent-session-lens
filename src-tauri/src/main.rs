@@ -34,6 +34,7 @@ fn main() {
 
     let worker_stop = stop.clone();
     let app = tauri::Builder::default()
+        .plugin(tauri_plugin_window_state::Builder::default().build())
         .manage(shared)
         .manage(Worker { stop: stop.clone(), handle: Mutex::new(None) })
         .invoke_handler(tauri::generate_handler![
