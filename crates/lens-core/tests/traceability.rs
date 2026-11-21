@@ -10,7 +10,7 @@ fn root() -> PathBuf {
 }
 
 fn doc_section(start: &str, end: Option<&str>) -> String {
-    let doc = fs::read_to_string(root().join("docs/architecture-v5.md")).expect("read architecture-v5.md");
+    let doc = fs::read_to_string(root().join("docs/spec/architecture-v5.md")).expect("read architecture-v5.md");
     let from = doc.find(start).unwrap_or_else(|| panic!("section {start} missing"));
     let rest = &doc[from..];
     match end.and_then(|e| rest.find(e)) {

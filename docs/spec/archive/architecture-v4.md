@@ -1,3 +1,8 @@
+---
+type: spec
+owner: ai
+superseded_by: docs/spec/architecture-v5.md
+---
 # Agent Session Lens アーキテクチャ設計書 v4
 
 v3（[architecture-v3.md](architecture-v3.md)）を、mcp-server-bm25-code-search のセッション検索（session recall）を4製品の実ログで動かしたときの知見（2026-10-17）で改訂したもの。

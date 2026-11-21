@@ -1,4 +1,4 @@
-//! Mechanical check that docs/implementation-v5.md matches the code and schema.
+//! Mechanical check that docs/spec/implementation-v5.md matches the code and schema.
 
 use serde_json::Value;
 use std::path::PathBuf;
@@ -12,7 +12,7 @@ fn read(rel: &str) -> String {
 }
 
 fn doc() -> String {
-    read("docs/implementation-v5.md")
+    read("docs/spec/implementation-v5.md")
 }
 
 fn missing(doc: &str, items: &[String]) -> Vec<String> {

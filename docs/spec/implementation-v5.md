@@ -1,6 +1,11 @@
+---
+type: spec
+owner: ai
+related: [docs/spec/architecture-v5.md]
+---
 # Implementation v5 (as implemented)
 
-設計は `docs/architecture-v5.md`。本書は実装済みの公開面を実コードに合わせて記す（挙動の根拠: `crates/lens-core/src/ipc.rs`, `settings.rs`, `supervisor.rs`, `src-tauri/src/{main,commands,state,ingest,wsl}.rs`, `crates/lens-wsl-helper/src/{cli,main,serve}.rs`）。タスク別の検証結果は `docs/plans/implementation-status-v5.md`。
+設計は `docs/spec/architecture-v5.md`。本書は実装済みの公開面を実コードに合わせて記す（挙動の根拠: `crates/lens-core/src/ipc.rs`, `settings.rs`, `supervisor.rs`, `src-tauri/src/{main,commands,state,ingest,wsl}.rs`, `crates/lens-wsl-helper/src/{cli,main,serve}.rs`）。タスク別の検証結果は `docs/plans/archive/2026-10-18-implementation-status-v5.md`。
 
 ## 1. Tauri コマンド（6 本）
 
@@ -93,7 +98,7 @@ capabilities は `core:default`, `core:event:allow-listen`, `core:event:allow-un
 
 ## 7. 検証スクリプトと追加テスト
 
-- `scripts/verify-final-state.py`（stdlib のみ、`--write-md` で `docs/plans/implementation-status-v5.md` の生成セクションを更新）: 固定プランの verify 181 コマンドを Git Bash で実行し、「期待終了コード一致」または「後続タスクによる置換の機械的証明付き」でなければ失敗する。あわせて fileset からプラン `changes[].path` の和集合を引いた計画外パスに根拠が無ければ失敗する。
+- `scripts/verify-final-state.py`（stdlib のみ、`--write-md` で `docs/plans/archive/2026-10-18-implementation-status-v5.md` の生成セクションを更新）: 固定プランの verify 181 コマンドを Git Bash で実行し、「期待終了コード一致」または「後続タスクによる置換の機械的証明付き」でなければ失敗する。あわせて fileset からプラン `changes[].path` の和集合を引いた計画外パスに根拠が無ければ失敗する。
 - 追加テスト: `src/format.test.ts`（`node --test src/format.test.ts`、relativeTime / updatingLabel の境界。tsconfig の `exclude` で tsc 対象外）、`src-tauri/src/wsl.rs` の `#[cfg(test)]`（`parse_ts`、`wsl_input` の status→turn 変換、degraded 判定。計 4 本）。
 
 ## 8. コンパクト表示

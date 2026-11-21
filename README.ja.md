@@ -11,13 +11,13 @@ Claude Code と Codex のローカルセッションログ（読み取り専用�
 
 ### 通常モード
 
-![Agent Session Lens — 通常モード](docs/images/screenshot.png)
+![Agent Session Lens — 通常モード](docs/assets/screenshot.png)
 
 ### コンパクトモード
 
 ウィンドウ幅が 900 px 未満になると、プロジェクト一覧をコンパクトに表示します。
 
-![Agent Session Lens — コンパクトモード](docs/images/screenshot-compact.png)
+![Agent Session Lens — コンパクトモード](docs/assets/screenshot-compact.png)
 
 スクリーンショットはサンプルデータを使用しています。
 
@@ -72,8 +72,8 @@ cargo test -p lens-core --test real_helper_process real_wsl_reads_existing_sourc
 
 ## ドキュメント
 
-- 設計: [docs/architecture-v5.md](docs/architecture-v5.md)
-- 実装（公開面・終了コード・設定・既知の注意点）: [docs/implementation-v5.md](docs/implementation-v5.md)
+- 設計: [docs/spec/architecture-v5.md](docs/spec/architecture-v5.md)
+- 実装（公開面・終了コード・設定・既知の注意点）: [docs/spec/implementation-v5.md](docs/spec/implementation-v5.md)
 
 ## ライセンス
 

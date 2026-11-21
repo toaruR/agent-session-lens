@@ -1,3 +1,9 @@
+---
+type: spec
+title: アーキテクチャ設計書 v1
+owner: ai
+superseded_by: docs/spec/architecture-v5.md
+---
 # Agent Session Lens アーキテクチャ設計書
 
 ## 1. 概要

@@ -1,3 +1,8 @@
+---
+type: spec
+owner: ai
+supersedes: [docs/spec/archive/architecture-v1.md, docs/spec/archive/architecture-v2.md, docs/spec/archive/architecture-v3.md, docs/spec/archive/architecture-v4.md, docs/spec/archive/architecture-merged.md]
+---
 # Agent Session Lens アーキテクチャ設計書 v5
 
 Claude Code / Codex CLI のローカルセッションログ（Windows と WSL2）を読み取り専用で監視し、プロジェクトを最終更新順に並べる Tauri v2 (Rust + React) ビューア。更新の判断はセッション情報だけで行い、作業ツリーの mtime と Git は見ない。単体で完結する文書。

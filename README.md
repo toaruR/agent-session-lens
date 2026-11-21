@@ -11,13 +11,13 @@ A desktop application (Tauri + React + Rust) that monitors local session logs (r
 
 ### Normal mode
 
-![Agent Session Lens — normal mode](docs/images/screenshot.png)
+![Agent Session Lens — normal mode](docs/assets/screenshot.png)
 
 ### Compact mode
 
 Below 900 px wide, the app shows a compact project list.
 
-![Agent Session Lens — compact mode](docs/images/screenshot-compact.png)
+![Agent Session Lens — compact mode](docs/assets/screenshot-compact.png)
 
 Screenshots use sample data.
 
@@ -70,8 +70,8 @@ This reports source health even when all logs are outside the 7-day initial scan
 
 ## Documentation
 
-- Architecture: [docs/architecture-v5.md](docs/architecture-v5.md)
-- Implementation (Public surface, exit codes, settings, and known notes): [docs/implementation-v5.md](docs/implementation-v5.md)
+- Architecture: [docs/spec/architecture-v5.md](docs/spec/architecture-v5.md)
+- Implementation (Public surface, exit codes, settings, and known notes): [docs/spec/implementation-v5.md](docs/spec/implementation-v5.md)
 
 ## License
 

@@ -408,7 +408,7 @@
     {
       "id": "T006",
       "title": "Data model and JSON Schema conformance",
-      "intent": "Add the section 7 types to model.rs ADDITIVELY (ProjectActivity, UnifiedSession incl. status.reason / hierarchy.childUids / currentTask, SourceHealth with all 10 states, Settings, IpcError with 7 codes, In, Detail, Ev, Msg) while the v3 Snapshot types stay, because ingest.rs, runtime.rs and src-tauri still use them until the aggregator and Tauri tasks replace their last callers. Store the draft-07 block of docs/architecture-v5.md section 7 verbatim as crates/lens-core/schema/lens.schema.json, add dev-dependency jsonschema, and validate serialized samples against it. sessionUid = `${sourceId}:${nativeId}`, unattributed key `unattributed`, sourceId forms `claude-local`, `codex-local`, `wsl:<distro>:claude|codex`. Risk (medium): serde representations of the oneOf unions (In, Ev, Msg) must match the schema exactly, and the v3/v5 type coexistence could cause name clashes; the schema tests catch the former.",
+      "intent": "Add the section 7 types to model.rs ADDITIVELY (ProjectActivity, UnifiedSession incl. status.reason / hierarchy.childUids / currentTask, SourceHealth with all 10 states, Settings, IpcError with 7 codes, In, Detail, Ev, Msg) while the v3 Snapshot types stay, because ingest.rs, runtime.rs and src-tauri still use them until the aggregator and Tauri tasks replace their last callers. Store the draft-07 block of docs/spec/architecture-v5.md section 7 verbatim as crates/lens-core/schema/lens.schema.json, add dev-dependency jsonschema, and validate serialized samples against it. sessionUid = `${sourceId}:${nativeId}`, unattributed key `unattributed`, sourceId forms `claude-local`, `codex-local`, `wsl:<distro>:claude|codex`. Risk (medium): serde representations of the oneOf unions (In, Ev, Msg) must match the schema exactly, and the v3/v5 type coexistence could cause name clashes; the schema tests catch the former.",
       "design_refs": [
         "7. データモデルと JSON Schema（draft-07。IPC と NDJSON の唯一の型定義）",
         "8. IPC と実装",
@@ -440,7 +440,7 @@
         }
       ],
       "acceptance": [
-        "`cargo test -p lens-core --test schema schema_file_equals_design_block` exit 0: JSON parsed from the ```json block of docs/architecture-v5.md section 7 equals schema/lens.schema.json, and `definitions` has exactly the 16 keys ts, N, Agent, Src, Conf, Diag, Origin, ProjectActivity, UnifiedSession, SourceHealth, Settings, IpcError, In, Detail, Ev, Msg.",
+        "`cargo test -p lens-core --test schema schema_file_equals_design_block` exit 0: JSON parsed from the ```json block of docs/spec/architecture-v5.md section 7 equals schema/lens.schema.json, and `definitions` has exactly the 16 keys ts, N, Agent, Src, Conf, Diag, Origin, ProjectActivity, UnifiedSession, SourceHealth, Settings, IpcError, In, Detail, Ev, Msg.",
         "`cargo test -p lens-core --test schema samples_validate_all_types` exit 0: serialized samples of ProjectActivity, UnifiedSession, SourceHealth, Settings, IpcError, Detail, the 3 Ev variants and the 6 Msg variants validate against the matching definition.",
         "`cargo test -p lens-core --test schema invalid_hello_missing_home_rejected` exit 0: hello Msg without `home` fails validation.",
         "`cargo test -p lens-core --test schema enum_sizes_source_health_and_ipc_error` exit 0: SourceHealth.state has exactly 10 values (ok, not_installed, empty, access_denied, unsupported_schema, error, distro_stopped, helper_unavailable, helper_version_mismatch, unsupported); IpcError.code has exactly 7 (not_ready, invalid_argument, project_not_found, distro_not_found, source_not_found, path_invalid, settings_save_failed).",
@@ -2237,7 +2237,7 @@
     {
       "id": "T034",
       "title": "Closing traceability audit and whole-workspace gates",
-      "intent": "Add tests/traceability.rs and tests/traceability.json: the test parses every F-id of docs/architecture-v5.md section 11 (54 ids F1a..F32) and requires that tests/traceability.json maps each to an existing `fn <name>` in crates/*/tests/*.rs (F14, F15, F18 map to tests of the documented limit); it also lists each section 12 mechanism against a test or an accepted-limit note. Then run the whole-workspace gates. No product code changes. Risk (low): the only uncertainty is test-name drift between this plan and the final code; the audit exists to catch exactly that.",
+      "intent": "Add tests/traceability.rs and tests/traceability.json: the test parses every F-id of docs/spec/architecture-v5.md section 11 (54 ids F1a..F32) and requires that tests/traceability.json maps each to an existing `fn <name>` in crates/*/tests/*.rs (F14, F15, F18 map to tests of the documented limit); it also lists each section 12 mechanism against a test or an accepted-limit note. Then run the whole-workspace gates. No product code changes. Risk (low): the only uncertainty is test-name drift between this plan and the final code; the audit exists to catch exactly that.",
       "design_refs": [
         "11. 故障モード対応と受け入れ試験（1 故障 = 1 機構 = 1 試験。pass は期待値との完全一致）",
         "12. 防御のトレードオフ",

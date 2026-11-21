@@ -1,10 +1,15 @@
+---
+type: spec
+owner: ai
+superseded_by: docs/spec/architecture-v5.md
+---
 # Agent Session Lens アーキテクチャ設計書（統合版）
 
 v1（architecture.md）〜 v4（architecture-v4.md）を1つにまとめたもの。各版の差分を適用した後の、現時点で有効な設計だけを書く。
 
 知見の出典:
 - mcp-server-bm25-code-search のセッション検索（session recall）実装と、4製品の実ログでの検証。同リポジトリの `docs/session-recall.md`、`docs/research/session-recall/t0-report.md`（形式調査）、`implementation-report.md`（実装検証）、`usefulness-eval-2026-10-17.md`（実ログ評価）、`bm25_search/sessions/adapters/*.py`（実装）、コミット `7418591`、`ce7d6d1`。
-- 合議レビュー [docs/gougi/2026-10-17-architecture-v1-v2-review.md](gougi/2026-10-17-architecture-v1-v2-review.md)。
+- 合議レビュー [docs/gougi/2026-10-17-architecture-v1-v2-review.md](../../gougi/2026-10-17-architecture-v1-v2-review.md)。
 - 2026-10-17 に実ログの構造（キーと型だけ）と、各製品の MCP プロセスの環境変数を再調査した結果。
 - [kenn-io/agentsview](https://github.com/kenn-io/agentsview)（コミット `33c30f4`）のパーサ実装（`internal/parser/`）。本文中で「agentsview」と書いた知見は、このコードからの読み取りで、本プロジェクトでは実ログで確認していない。
 

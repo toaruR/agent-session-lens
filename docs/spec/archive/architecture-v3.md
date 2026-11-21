@@ -1,6 +1,11 @@
+---
+type: spec
+owner: ai
+superseded_by: docs/spec/architecture-v5.md
+---
 # Agent Session Lens アーキテクチャ設計書 v3
 
-v2（[architecture-v2.md](architecture-v2.md)）を、合議レビュー（[docs/gougi/2026-10-17-architecture-v1-v2-review.md](gougi/2026-10-17-architecture-v1-v2-review.md)）と、2026-10-17 に実ログの構造（キーと型だけ）を再調査した結果で改訂したもの。
+v2（[architecture-v2.md](architecture-v2.md)）を、合議レビュー（[docs/gougi/2026-10-17-architecture-v1-v2-review.md](../../gougi/2026-10-17-architecture-v1-v2-review.md)）と、2026-10-17 に実ログの構造（キーと型だけ）を再調査した結果で改訂したもの。
 v2 の内容のうち、ここで変更していない部分（§2.3 AGY、§2.4 Cursor の形式仕様など）は v2 を参照する。
 
 ## 0. v2からの主な変更点

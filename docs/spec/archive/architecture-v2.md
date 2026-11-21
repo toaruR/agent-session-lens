@@ -1,6 +1,11 @@
+---
+type: spec
+owner: ai
+superseded_by: docs/spec/architecture-v5.md
+---
 # Agent Session Lens アーキテクチャ設計書 v2
 
-v1（[architecture.md](architecture.md)）を、mcp-server-bm25-code-search のセッション検索（session recall）実装で
+v1（[architecture.md](architecture-v1.md)）を、mcp-server-bm25-code-search のセッション検索（session recall）実装で
 4製品のローカルログを実際に読み込み・検証した知見で改訂したもの。
 根拠: 同リポジトリの `docs/research/session-recall/t0-report.md`（形式調査）、`implementation-report.md`（実装検証）、
 `usefulness-eval-2026-10-17.md`（実ログ評価）、`bm25_search/sessions/adapters/*.py`（実装）。

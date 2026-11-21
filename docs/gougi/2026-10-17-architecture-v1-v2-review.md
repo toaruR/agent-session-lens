@@ -1,3 +1,7 @@
+---
+type: research
+owner: ai
+---
 # 合議: Agent Session Lens 設計書 v1 / v2 の比較レビュー
 
 ## メタ情報
