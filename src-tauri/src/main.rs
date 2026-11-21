@@ -34,6 +34,14 @@ fn main() {
 
     let worker_stop = stop.clone();
     let app = tauri::Builder::default()
+        // 必ず最初に登録する。2 個目の起動は既存ウィンドウを前面化して即終了する。
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .manage(shared)
         .manage(Worker { stop: stop.clone(), handle: Mutex::new(None) })
