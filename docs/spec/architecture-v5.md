@@ -102,6 +102,8 @@ open ターン = 開始があり完了・中断が無い。tool_open = 未解決
 
 **Claude Code**: `projects/<enc>/<sessionId>.jsonl` と `…/<sessionId>/subagents/agent-<agentId>.jsonl`。subagent は親と同じ `sessionId`、子 ID は `sessionId::agent:<agentId>`。別 sessionId が混在するファイルは `mixed_session_ids` で除外。project は各レコードの `cwd`。人の発言 = `type=user` ∧ `isMeta` 無し ∧ tool_result 無し。title は `custom-title`、`ai-title`、最初の人の発言の順。`api-request-blob` があるため先に `type` だけを probe し必要な行だけ parse。`type` を取れない行は MAX_LINE_BYTES 以下のときだけ完全 parse。
 
+**Claude デスクトップアプリのクラウドセッション**(`claude-app-remote`): アプリの「プロジェクト」チャットにローカルフォルダを付けた場合、エージェントはクラウドで動き、このPCではツール呼び出しだけを代わりに実行する(セッションID `cse_…` / `session_…`)。会話ログはローカルに無い。読むのは `%APPDATA%\Claude\local-agent-mode-sessions\<org>\<acct>\remote-session-spaces.json` の `{entries:[{sessionId, folders}]}` で、1 エントリ = 1 セッション。project は `folders[0]` を通常どおり解決するので、同じフォルダのローカルのセッションと同じプロジェクト行に入る。活動時刻は `main*.log`(`%LOCALAPPDATA%\Claude\Logs` と旧 `%APPDATA%\Claude\logs`)の `…RemoteSessionFolders: cse_<X>` 行の最新時刻(ローカル時刻)。`cse_` と `session_` の後ろの部分が同じものを同じセッションとみなす。末尾のエントリ(最後に追加されたもの)だけはファイルの mtime で補い、時刻が分からないエントリは出さない。状態は turn 完了扱い(stale でなければ waiting_input、stale なら idle)、title は固定文字列。トークン計算の対象にはしない。
+
 **Codex CLI**: `sessions/YYYY/MM/DD/rollout-*.jsonl`。ID と project は先頭の `session_meta.payload.{id,cwd}`（2 つ目以降は fork 元で上書きしない）。`thread_source`: `user` → top_level、`subagent` → subagent、`guardian_review` → automated（一覧に出さず親の `autoReview` に集約）、未知は top_level + `unknown_thread_source`。本文は `response_item` の `message` を正とし、`event_msg` は状態判定にだけ使う。title は `thread_name`（`session_index.jsonl`）、無ければ最初の人の発言。
 fork 継承レコードの `timestamp` は fork 時刻に書き換わる。0 始まりの行番号が `session_meta.subagent_history_start_ordinal` 未満は活動に数えない。ordinal が無く `session_meta` が 2 つなら境界不明のため全体を取り込み `fork_boundary_unknown` + low。
 
@@ -186,7 +188,7 @@ NDJSON は helper → Lens の 1 行 1 メッセージ（各行 MAX_LINE_BYTES �
 {"required":["code"],"properties":{"type":{"const":"error"},"code":{"enum":["root_unreadable","internal"]}}}]}}}
 ```
 
-文字列フィールド（`sessionUid`、`key`、`name` など）は string。`sessionUid` = `${sourceId}:${nativeId}`。`sourceId` = `claude-local` / `codex-local` / `wsl:<distro>:claude|codex`。帰属不明の `key` は `"unattributed"`。`projects_changed` は `{upserts, removes, order}`、`project_detail_changed` は `{key}`、`health_changed` は `{sources}`（`Ev`）。automated は ProjectActivity に含めない。
+文字列フィールド（`sessionUid`、`key`、`name` など）は string。`sessionUid` = `${sourceId}:${nativeId}`。`sourceId` = `claude-local` / `claude-app-remote` / `codex-local` / `agy-*` / `wsl:<distro>:claude|codex`。帰属不明の `key` は `"unattributed"`。`projects_changed` は `{upserts, removes, order}`、`project_detail_changed` は `{key}`、`health_changed` は `{sources}`（`Ev`）。automated は ProjectActivity に含めない。
 
 ## 8. IPC と実装
 

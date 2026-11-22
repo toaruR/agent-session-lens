@@ -1,5 +1,6 @@
 use crate::agy::AgyFile;
 use crate::claude;
+use crate::claude_app::{ClaudeAppFile, SPACES_FILE};
 use crate::codex::CodexFile;
 use crate::model::Agent;
 use crate::session::SessionState;
@@ -23,10 +24,14 @@ pub(super) enum Parser {
     },
     Codex(Box<CodexFile>),
     Antigravity(Box<AgyFile>),
+    ClaudeApp(Box<ClaudeAppFile>),
 }
 
 impl Parser {
     pub(super) fn new(agent: Agent, path: &Path) -> Self {
+        if agent == Agent::ClaudeCode && path.file_name().is_some_and(|n| n == SPACES_FILE) {
+            return Parser::ClaudeApp(Box::default());
+        }
         match agent {
             Agent::ClaudeCode => Parser::Claude {
                 sessions: BTreeMap::new(),
@@ -45,6 +50,7 @@ impl Parser {
             Parser::Claude { sessions, .. } => sessions.values().collect(),
             Parser::Codex(f) => f.session.iter().collect(),
             Parser::Antigravity(f) => f.session.iter().collect(),
+            Parser::ClaudeApp(f) => f.sessions.iter().collect(),
         }
     }
 
@@ -53,6 +59,7 @@ impl Parser {
             Parser::Claude { sessions, .. } => sessions.values_mut().collect(),
             Parser::Codex(f) => f.session.iter_mut().collect(),
             Parser::Antigravity(f) => f.session.iter_mut().collect(),
+            Parser::ClaudeApp(f) => f.sessions.iter_mut().collect(),
         }
     }
 
@@ -61,7 +68,7 @@ impl Parser {
             // A line whose `type` cannot be read is fully parsed (the reader already capped its size).
             Parser::Claude { .. } => ty.is_none_or(claude::wants_type),
             Parser::Codex(_) => matches!(ty, Some("session_meta" | "event_msg" | "response_item" | "turn_context")),
-            Parser::Antigravity(_) => false,
+            Parser::Antigravity(_) | Parser::ClaudeApp(_) => false,
         }
     }
 
@@ -71,6 +78,7 @@ impl Parser {
             Parser::Claude { sessions, primary, .. } => primary.as_ref().and_then(|p| sessions.get_mut(p)),
             Parser::Codex(f) => f.session.as_mut(),
             Parser::Antigravity(f) => f.session.as_mut(),
+            Parser::ClaudeApp(f) => f.sessions.last_mut(),
         }
     }
 
@@ -107,7 +115,7 @@ impl Parser {
                 }
             }
             Parser::Codex(f) => f.apply(line_no, v),
-            Parser::Antigravity(_) => {}
+            Parser::Antigravity(_) | Parser::ClaudeApp(_) => {}
         }
     }
 }

@@ -131,7 +131,7 @@ impl Engine {
             }
         }
         for (idx, src) in self.sources.iter().enumerate() {
-            if path.starts_with(&src.root) && matches_source(src.agent, path) && path.is_file() {
+            if path.starts_with(&src.root) && matches_source(src, path) && path.is_file() {
                 self.files.insert(
                     path.to_path_buf(),
                     TrackedFile { source: idx, cursor: Cursor::default(), parser: Parser::new(src.agent, path), read_error: None },
@@ -239,7 +239,10 @@ impl Engine {
                 let uid = input.uid();
                 // The same id in two files (e.g. resumed sessions): keep the most recent one.
                 if inputs.get(&uid).is_none_or(|(_, l)| *l < last) {
-                    self.session_paths.insert(uid.clone(), path.clone());
+                    // Cloud sessions have no local transcript to compute tokens from.
+                    if !matches!(tf.parser, Parser::ClaudeApp(_)) {
+                        self.session_paths.insert(uid.clone(), path.clone());
+                    }
                     inputs.insert(uid, (input, last));
                 }
             }

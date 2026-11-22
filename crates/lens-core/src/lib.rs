@@ -4,6 +4,7 @@ pub mod aggregator;
 pub mod agy;
 pub mod change_detector;
 pub mod claude;
+pub mod claude_app;
 pub mod clock;
 pub mod clock_offset;
 pub mod codex;

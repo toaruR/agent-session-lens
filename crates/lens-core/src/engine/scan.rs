@@ -57,7 +57,7 @@ impl Engine {
                         continue;
                     }
                 };
-                if !entry.file_type().is_file() || !matches_source(src.agent, entry.path()) {
+                if !entry.file_type().is_file() || !matches_source(src, entry.path()) {
                     continue;
                 }
                 matched += 1;

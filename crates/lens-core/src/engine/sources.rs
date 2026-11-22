@@ -29,6 +29,13 @@ pub fn default_sources() -> Vec<SourceConfig> {
         SourceConfig { id: "claude-local".into(), agent: Agent::ClaudeCode, root: claude.join("projects") },
         SourceConfig { id: "codex-local".into(), agent: Agent::Codex, root: codex.join("sessions") },
     ];
+    if let Some(appdata) = env_dir("APPDATA") {
+        sources.push(SourceConfig {
+            id: CLAUDE_APP_REMOTE.into(),
+            agent: Agent::ClaudeCode,
+            root: appdata.join("Claude").join("local-agent-mode-sessions"),
+        });
+    }
 
     if let Some(agy) = agy_env {
         let root = if agy.ends_with("conversations") { agy } else { agy.join("conversations") };
@@ -55,9 +62,15 @@ pub fn default_sources() -> Vec<SourceConfig> {
     sources
 }
 
-pub(super) fn matches_source(agent: Agent, path: &Path) -> bool {
+/// Source id of Claude desktop app cloud sessions (`remote-session-spaces.json`).
+pub const CLAUDE_APP_REMOTE: &str = "claude-app-remote";
+
+pub(super) fn matches_source(src: &SourceConfig, path: &Path) -> bool {
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
-    match agent {
+    if src.id == CLAUDE_APP_REMOTE {
+        return name == crate::claude_app::SPACES_FILE;
+    }
+    match src.agent {
         Agent::ClaudeCode => name.ends_with(".jsonl"),
         Agent::Codex => name.starts_with("rollout-") && name.ends_with(".jsonl"),
         Agent::Antigravity => name.ends_with(".db"),

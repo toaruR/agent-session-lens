@@ -14,6 +14,9 @@ impl Engine {
         if agent == Agent::Antigravity {
             return self.process_agy_file(path);
         }
+        if matches!(tf.parser, Parser::ClaudeApp(_)) {
+            return self.process_claude_app_file(path);
+        }
         let outcome = match reader::read_new(path, &mut tf.cursor, &self.limits) {
             Ok(o) => {
                 tf.read_error = None;
@@ -123,6 +126,23 @@ impl Engine {
                     p.last_record_unreadable = true;
                 }
             }
+        }
+        false
+    }
+
+    fn process_claude_app_file(&mut self, path: &Path) -> bool {
+        let Some(tf) = self.files.get_mut(path) else { return false };
+        let meta = std::fs::metadata(path).ok();
+        tf.cursor.size = meta.as_ref().map(|m| m.len()).unwrap_or(0);
+        tf.cursor.mtime = meta.as_ref().and_then(|m| m.modified().ok());
+        let root = &self.sources[tf.source].root;
+        let attach = crate::claude_app::attach_times(&crate::claude_app::log_dirs(root));
+        match crate::claude_app::ClaudeAppFile::load(path, &attach) {
+            Ok(file) => {
+                tf.read_error = None;
+                tf.parser = Parser::ClaudeApp(Box::new(file));
+            }
+            Err(e) => tf.read_error = Some(e.kind()),
         }
         false
     }
