@@ -124,6 +124,30 @@ export interface TokenReport {
   failedCount: number;
 }
 
+export type KnowledgeKind = "fact" | "procedure" | "decision" | "warning";
+export type KnowledgeState = "active" | "stale" | "retracted" | "expired";
+export type KnowledgeSuppressed = "no_project" | "no_active_knowledge" | "source_partial" | "store_disabled";
+
+/** Read-only candidate supplied by `get_session_knowledge_context`. */
+export interface KnowledgeContextItem {
+  knowledgeId: string;
+  projectKey: string;
+  claim: string;
+  kind: KnowledgeKind;
+  confidence: number;
+  state: KnowledgeState;
+  verifiedAt: string;
+  revision: number;
+  evidence: Array<{ source: string; excerpt: string; observedAt: string }>;
+}
+
+export interface KnowledgeContext {
+  items: KnowledgeContextItem[];
+  projectKey?: string;
+  suppressed?: KnowledgeSuppressed;
+  truncated: boolean;
+}
+
 export type Ev =
   | { upserts: ProjectActivity[]; removes: string[]; order: string[] }
   | { key: string }

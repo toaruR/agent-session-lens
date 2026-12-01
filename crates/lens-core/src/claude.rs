@@ -1,5 +1,7 @@
 //! Claude Code adapter (jsonl-v2, architecture-v3 §2.1).
 
+use crate::knowledge::KnowledgeKind;
+use crate::knowledge_extract::{CandidateEvidence, KnowledgeCandidate};
 use crate::model::SessionKind;
 use crate::session::{SessionState, TurnEnd};
 use crate::util::{parse_ts, str_at, tool_input_summary};
@@ -8,6 +10,47 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 pub const AGENT_PREFIX: &str = "::agent:";
+
+/// Makes a candidate only from an adapter record which has already become stable.
+/// The coordinator still owns redaction, validation, debounce, and persistence.
+pub fn knowledge_candidate(
+    session_uid: &str,
+    line: u64,
+    text: &str,
+    observed_at: &str,
+) -> Option<KnowledgeCandidate> {
+    verified_candidate(session_uid, line, text, observed_at)
+}
+
+fn verified_candidate(
+    session_uid: &str,
+    line: u64,
+    text: &str,
+    observed_at: &str,
+) -> Option<KnowledgeCandidate> {
+    let lower = text.to_ascii_lowercase();
+    let verified = [
+        "test passed",
+        "tests passed",
+        "exit 0",
+        "verified",
+        "confirmed",
+    ]
+    .iter()
+    .any(|marker| lower.contains(marker));
+    (line > 0 && verified).then(|| KnowledgeCandidate {
+        claim: text.to_owned(),
+        kind: KnowledgeKind::Fact,
+        confidence: 0.9,
+        evidence: vec![CandidateEvidence {
+            session_uid: session_uid.to_owned(),
+            source: "claude".to_owned(),
+            locator: format!("line:{line}"),
+            excerpt: text.to_owned(),
+            observed_at: observed_at.to_owned(),
+        }],
+    })
+}
 
 /// Strips leading auto-inserted `<tag>…</tag>` blocks. Returns `None` when nothing human remains.
 pub fn strip_auto_tags(text: &str) -> Option<String> {

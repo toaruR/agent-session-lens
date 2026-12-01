@@ -6,6 +6,9 @@
 
 use crate::clock::Clock;
 use crate::consts::{HIDE_NON_REPO_SECS, HIDE_REPO_SECS, REEVAL_SECS};
+use crate::knowledge_extract::{ExtractionInput, KnowledgeCoordinator, SourceCompleteness};
+use crate::knowledge_service::KnowledgeService;
+use crate::knowledge_store::KnowledgeFs;
 use crate::model::v5::{
     self, ActiveTool, CurrentTask, Detail, Health, Hierarchy, Origin, OriginKind, ProjectActivity, SessionProject,
     UnifiedSession, UNATTRIBUTED_KEY,
@@ -21,6 +24,14 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 pub const PARENT_ENDED_REASON: &str = "parent turn ended after last activity";
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum KnowledgeIngestOutcome {
+    Stored { session_uid: String, count: usize },
+    NoProject { session_uid: String },
+    SourcePartial { session_uid: String },
+    Ignored { session_uid: String },
+}
 
 /// Origin of a source id: `wsl:<distro>:claude|codex` is WSL, everything else is Windows.
 pub fn origin_for_source(source_id: &str) -> Origin {
@@ -198,6 +209,106 @@ impl Aggregator {
 
     pub fn uids_of_source(&self, source_id: &str) -> Vec<String> {
         self.table.iter().filter(|(_, e)| e.input.source_id == source_id).map(|(u, _)| u.clone()).collect()
+    }
+
+    /// Sends only a single resolver-produced project key from stable local sessions to the
+    /// knowledge coordinator. It deliberately makes no ownership inference from transcript
+    /// text, titles, parentage, or time proximity.
+    pub fn ingest_knowledge<F: KnowledgeFs>(
+        &mut self,
+        coordinator: &mut KnowledgeCoordinator,
+        service: &mut KnowledgeService<F>,
+    ) -> Vec<KnowledgeIngestOutcome> {
+        let mut outcomes = Vec::new();
+        for (uid, entry) in &self.table {
+            let input = &entry.input;
+            if input.source_id == "claude-app-remote" || input.state.kind == SessionKind::Automated
+            {
+                outcomes.push(KnowledgeIngestOutcome::Ignored {
+                    session_uid: uid.clone(),
+                });
+                continue;
+            }
+            let partial = input.state.truncated_scan
+                || input.state.degraded
+                || input
+                    .state
+                    .diagnostics
+                    .contains_key("unknown_thread_source")
+                || input
+                    .state
+                    .diagnostics
+                    .contains_key("fork_boundary_unknown");
+            if partial {
+                outcomes.push(KnowledgeIngestOutcome::SourcePartial {
+                    session_uid: uid.clone(),
+                });
+                continue;
+            }
+            let status = self.full_status(uid, self.now());
+            if !matches!(status.value, StatusValue::WaitingInput | StatusValue::Idle)
+                || input.projects.len() != 1
+            {
+                outcomes.push(if input.projects.is_empty() {
+                    KnowledgeIngestOutcome::NoProject {
+                        session_uid: uid.clone(),
+                    }
+                } else {
+                    KnowledgeIngestOutcome::Ignored {
+                        session_uid: uid.clone(),
+                    }
+                });
+                continue;
+            }
+            let Some(last_activity) = input.last_activity() else {
+                outcomes.push(KnowledgeIngestOutcome::Ignored {
+                    session_uid: uid.clone(),
+                });
+                continue;
+            };
+            let observed_at = last_activity.to_rfc3339();
+            let ordinal = input.state.step_count;
+            let Some(text) = input.state.last_assistant.as_deref() else {
+                outcomes.push(KnowledgeIngestOutcome::Ignored {
+                    session_uid: uid.clone(),
+                });
+                continue;
+            };
+            let candidate = match input.agent {
+                Agent::ClaudeCode => {
+                    crate::claude::knowledge_candidate(uid, ordinal, text, &observed_at)
+                }
+                Agent::Codex => crate::codex::knowledge_candidate(uid, ordinal, text, &observed_at),
+                Agent::Antigravity => {
+                    crate::agy::knowledge_candidate(uid, ordinal, text, &observed_at)
+                }
+            };
+            let Some(candidate) = candidate else {
+                outcomes.push(KnowledgeIngestOutcome::Ignored {
+                    session_uid: uid.clone(),
+                });
+                continue;
+            };
+            let result = coordinator.process(ExtractionInput {
+                session_uid: uid.clone(),
+                project_key: Some(input.projects[0].key.clone()),
+                last_activity_at: last_activity.into(),
+                ordinal,
+                completeness: SourceCompleteness::Complete,
+                candidate,
+            });
+            let mut stored = 0;
+            for candidate in result.candidates {
+                if service.upsert(&input.projects[0].key, candidate).is_ok() {
+                    stored += 1;
+                }
+            }
+            outcomes.push(KnowledgeIngestOutcome::Stored {
+                session_uid: uid.clone(),
+                count: stored,
+            });
+        }
+        outcomes
     }
 
     /// Inserts or replaces a session. Returns false when nothing changed.

@@ -1,11 +1,44 @@
 //! Antigravity (AGY) adapter: read-only SQLite & lightweight protobuf wire decoder.
 
+use crate::knowledge::KnowledgeKind;
+use crate::knowledge_extract::{CandidateEvidence, KnowledgeCandidate};
 use crate::model::SessionKind;
 use crate::session::{SessionState, TurnEnd};
 use chrono::{DateTime, Utc};
 use percent_encoding::percent_decode_str;
 use rusqlite::{Connection, OpenFlags};
 use std::path::Path;
+
+/// Converts an already-stable AGY step into a candidate.
+pub fn knowledge_candidate(
+    session_uid: &str,
+    step: u64,
+    text: &str,
+    observed_at: &str,
+) -> Option<KnowledgeCandidate> {
+    let lower = text.to_ascii_lowercase();
+    let verified = [
+        "test passed",
+        "tests passed",
+        "exit 0",
+        "verified",
+        "confirmed",
+    ]
+    .iter()
+    .any(|marker| lower.contains(marker));
+    (step > 0 && verified).then(|| KnowledgeCandidate {
+        claim: text.to_owned(),
+        kind: KnowledgeKind::Fact,
+        confidence: 0.9,
+        evidence: vec![CandidateEvidence {
+            session_uid: session_uid.to_owned(),
+            source: "agy".to_owned(),
+            locator: format!("step:{step}"),
+            excerpt: text.to_owned(),
+            observed_at: observed_at.to_owned(),
+        }],
+    })
+}
 
 #[derive(Debug, Default, Clone)]
 pub struct AgyFile {

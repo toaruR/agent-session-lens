@@ -7,9 +7,9 @@ related: [docs/spec/architecture-v5.md]
 
 設計は `docs/spec/architecture-v5.md`。本書は実装済みの公開面を実コードに合わせて記す（挙動の根拠: `crates/lens-core/src/ipc.rs`, `settings.rs`, `supervisor.rs`, `src-tauri/src/{main,commands,state,ingest,wsl}.rs`, `crates/lens-wsl-helper/src/{cli,main,serve}.rs`）。タスク別の検証結果は `docs/plans/archive/2026-10-18-implementation-status-v5.md`。
 
-## 1. Tauri コマンド（6 本）
+## 1. Tauri コマンド（13 本）
 
-`tauri::generate_handler!` はこの 6 本のみ（`get_snapshot` は撤去済み）。コマンド本体は `src-tauri/src/commands.rs`、`generate_handler!` は `src-tauri/src/main.rs`。既存5コマンドのエラー型は `IpcError { code, message }`、`code` は snake_case（`not_ready` / `invalid_argument` / `project_not_found` / `distro_not_found` / `source_not_found` / `path_invalid` / `settings_save_failed`）。`message` は固定文言で入力値を含まない。`get_session_tokens` は固定の日本語エラー文字列を返す。
+`tauri::generate_handler!` はこの 13 本のみ（`get_snapshot` は撤去済み）。コマンド本体は `src-tauri/src/commands.rs`、`generate_handler!` は `src-tauri/src/main.rs`。Lens core のエラー型は `IpcError { code, message }` で、`message` は固定文言で入力値を含まない。`get_session_tokens` とウィンドウ操作コマンドは固定文字列エラーを返す。
 
 | コマンド | 引数 | 成功時 | エラー |
 |---|---|---|---|
@@ -17,8 +17,15 @@ related: [docs/spec/architecture-v5.md]
 | `list_projects` | なし | `ProjectActivity[]`（lastUpdatedAt 降順） | `not_ready`（初回スキャン中・未開始） |
 | `get_project_detail` | `key: string` | `Detail`（セッション本文は `sanitize_detail` で伏字化・切り詰め済み） | `invalid_argument`（key 空）、`project_not_found` |
 | `get_health` | なし | `SourceHealth[]` | `not_ready`（Aggregator 未開始のみ。初回スキャン中は部分結果を返す） |
+| `get_project_knowledge` | `project_key: string`, `query?: string`, `limit?: number`, `include_stale?: bool` | 同一 project の canonical knowledge | `invalid_argument`、`project_not_found`、`knowledge_store_unavailable` |
+| `get_session_knowledge_context` | `session_uid: string` | 現在の session project の最大 5 件の表示用 knowledge | `invalid_argument`、`session_not_found`、`knowledge_store_unavailable` |
+| `correct_knowledge` | `knowledge_id`, `replacement_claim`, `kind`, `evidence[]` | retract 済み旧 record と successor を持つ knowledge record | `invalid_argument`、`knowledge_not_found`、`knowledge_store_unavailable`、`knowledge_save_failed` |
 | `set_distro_enabled` | `distro: string`, `enabled: bool` | `{ "ok": true }` | `invalid_argument`（distro 空）、`distro_not_found`（既知 distro 外）、`settings_save_failed` |
 | `set_source_root` | `source_id: string`, `path: string \| null` | `{ "ok": true }` | `invalid_argument`（空）、`source_not_found`、`path_invalid`、`settings_save_failed` |
+| `reveal_project` | `key: string` | プロジェクトを Explorer で選択 | project 不明又は起動失敗の固定文字列 |
+| `focus_project` | `key: string` | 前面化した window 数 | project 不明又は window 操作失敗の固定文字列 |
+| `editors_without_title_path` | なし | title path marker が無い editor 名 | なし |
+| `install_title_path` | `editors: string[]` | 更新した editor 名 | 設定読書き失敗の固定文字列 |
 
 `set_source_root` の `path_invalid`: Windows ソースはドライブ絶対パス（`C:\` / `C:/`）のみ、WSL ソース（`source_id` が `wsl:<distro>:<agent>`）は `/` 始まりのみ。UNC は不可。Windows パスは `read_dir` で読めること（`RealPathProbe`）。WSL パスはホストから検査できないためここでは通し、読めない場合はヘルパーが `root_unreadable` を返す。`path = null` は既定へ戻す（エントリ削除）。保存失敗時はメモリ上の設定も変えない。
 
@@ -108,3 +115,17 @@ capabilities は `core:default`, `core:event:allow-listen`, `core:event:allow-un
 - コンパクト表示の外側の余白・枠線はなく、一覧内の余白は 4px。長いプロジェクト名は折り返す。900px 以上では通常表示へ戻り、選択・開閉状態を維持する。
 - ネイティブウィンドウの最小サイズは 320 × 200。表示幅の判定は WebView の CSS px に従う。
 - `scripts/verify-session-tokens.mjs` は Tauri IPC を偽装したブラウザーで 320 / 600 / 899px と 900 / 1280px の表示・状態復元・横にはみ出さないことを検証する。OS の実ウィンドウ操作は対象外。
+
+## 9. Project knowledge
+
+Project knowledge は、解決済み `projectKey` にだけ結び付ける任意のローカル補助機能である。永続ファイルは settings と同じ per-user directory の `knowledge-v1.json`（通常 `%APPDATA%\\agent-session-lens\\knowledge-v1.json`、`APPDATA` が無いときは `$HOME/.config/agent-session-lens/knowledge-v1.json`）である。保存は同一 directory の `.tmp` を private 化して rename する。Unix では mode 0600 を設定する。Windows は per-user application-data directory の ACL を前提とし、実 OS ACL の検査はこの実装には無い。
+
+保存候補は、完全な source で project が解決済み、15 秒以上静止した session からだけ扱う。claim、kind、有限の confidence 0.70〜1.00、1〜3 件の evidence が必要で、質問・推測・error/failure 表現、未解決 project、partial/unknown/shrunk/fork-boundary-unknown source は保存しない。claim は最大 500 文字、evidence excerpt は sanitize され、空・redacted-only・秘密形状は保存前に捨てる。保存するのは claim と短い sanitize 済み evidence（source、locator、excerpt hash、excerpt、observedAt）であり、元ログ、tool output、embedding は保存しない。store が破損又は保存失敗で disabled になった場合、knowledge read/write は unavailable/error となるが、既存の session/project 表示、ログ監視、token 計算は継続する。
+
+取得は `get_project_knowledge`、訂正は `correct_knowledge`、セッション表示用の取得は `get_session_knowledge_context` で行う。query と context は exact `projectKey` 境界で、別 project を指定して context を取ることはできない。context は active canonical record のみ最大 5 件で、stale/retracted/expired は自動表示しない。UI は session の最初の user message 後に一度だけ `sessionUid` だけを渡して context を読み、suppressed/空なら何も表示せず、非モーダルの「過去の知見」に表示する。これは agent input への prompt injection、元ログ書換え、自動実行、network/cloud sync、他 client による書込みを行わない。
+
+### 9.1 検証と計画外パス
+
+固定 plan `docs/plans/2026-12-01-project-knowledge.json` の 68 acceptance は、T001〜T010 の各 verify command（`cargo test -p lens-core --test knowledge_model`、`knowledge_store`、`knowledge_extract`、`knowledge_service`、`knowledge_ingest`、`knowledge_ipc`、`cargo test -p agent-session-lens --test knowledge_commands`、`npm exec vitest run src/knowledgeContext.test.ts`、`.cache/verify-project-knowledge-design-rules.ps1` と `knowledge_numeric`、`knowledge_traceability`）および task ごとの `cargo test --workspace` で確認する。T007 はさらに `cargo check -p agent-session-lens`、T008/T010 は `npm run build` を含む。各 acceptance と command の対応、既存 test file の差分は ignored evidence `.cache/project-knowledge-implement/round3-verification-map.md` に記録する。
+
+第1ラウンドの fileset は、plan の 32 unique path と次の 7 例外を合わせた 39 path である。`crates/lens-core/Cargo.toml` と `Cargo.lock` は claim hash/NFC 正規化の production dependency/module wiring、`package-lock.json` は plan 内 `package.json` の Vitest test runner に対応する lockfile である。`crates/lens-core/src/tokens.rs` は既存 clippy gate の `nonminimal_bool` 修正、`crates/lens-core/tests/schema.rs` は移設済み architecture document の既存 path 修正で、いずれも inherited gate repair である。`docs/spec/implementation-v5.md` と `crates/lens-core/tests/docs_consistency.rs` は追加した 3 knowledge command を既存の公開面文書と command-count assertion に同期するための変更である。これら以外の fileset path は plan `changes[].path` に含まれる。

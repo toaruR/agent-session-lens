@@ -98,7 +98,7 @@ fn health(state: SourceState) -> SourceHealth {
 
 #[test]
 fn schema_file_equals_design_block() {
-    let doc = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/architecture-v5.md"))
+    let doc = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/spec/architecture-v5.md"))
         .unwrap()
         .replace("\r\n", "\n");
     let s7 = doc.find("## 7.").unwrap();

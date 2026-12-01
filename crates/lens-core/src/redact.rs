@@ -1,6 +1,8 @@
 //! Display-string shaping applied in Rust before anything crosses IPC (architecture-v3 §7).
 
-use crate::consts::{AWS_LEN, GH_LEN, R4_WORDS, SK_MIN, TRUNC_OUT_CHARS, TRUNC_TEXT_CHARS};
+use crate::consts::{
+    AWS_LEN, EVIDENCE_MAX_CHARS, GH_LEN, R4_WORDS, SK_MIN, TRUNC_OUT_CHARS, TRUNC_TEXT_CHARS,
+};
 use regex::Regex;
 use std::sync::OnceLock;
 
@@ -69,6 +71,20 @@ pub fn sanitize(s: &str, field: Field) -> String {
         Field::Text => truncate_text(&r),
         Field::Output => truncate_output(&r),
     }
+}
+
+/// Sanitizes an excerpt at the extraction, persistence, and IPC boundaries.
+///
+/// Knowledge evidence is deliberately discarded (rather than redacted) when it is empty,
+/// solely a redaction marker, or contains a recognized secret shape.  This prevents a
+/// value, its hash, and its locator from entering any downstream representation.
+pub fn sanitize_knowledge_excerpt(s: &str) -> Option<String> {
+    let redacted = redact(s);
+    if redacted != s {
+        return None;
+    }
+    let excerpt = truncate_chars(&redacted, EVIDENCE_MAX_CHARS);
+    (!excerpt.trim().is_empty() && excerpt.trim() != "[REDACTED]").then_some(excerpt)
 }
 
 pub fn truncate_chars(s: &str, max: usize) -> String {

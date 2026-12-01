@@ -3,6 +3,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { relativeTime, updatingLabel } from "./format";
 import { newestFirst } from "./sessionOrder";
+import { useSessionKnowledgeContext } from "./knowledgeContext";
 import type { Agent, Detail, IpcError, ProjectActivity, SourceHealth, SourceState, StatusValue, TokenReport, TokenUsage, UnifiedSession } from "./types";
 
 // All log-derived strings are rendered as React text nodes only (architecture-v5 section 9).
@@ -277,6 +278,20 @@ function SessionTokens({ s, revision }: { s: UnifiedSession; revision: string })
   );
 }
 
+function SessionKnowledge({ s }: { s: UnifiedSession }) {
+  const context = useSessionKnowledgeContext(s.sessionUid, Boolean(s.currentTask.lastUserMessage?.trim()));
+  if (!context) return null;
+  return (
+    <section aria-label="過去の知見" className="mb-2 rounded border border-sky-200 bg-sky-50 p-2 text-xs dark:border-sky-900 dark:bg-sky-950/30">
+      <div className="font-medium text-sky-900 dark:text-sky-100">過去の知見</div>
+      <ul className="mt-1 list-disc space-y-1 pl-4">
+        {context.items.map((item) => <li key={item.knowledgeId}>{item.claim}</li>)}
+      </ul>
+      {context.truncated && <div className="mt-1 text-zinc-500">ほかにも知見があります</div>}
+    </section>
+  );
+}
+
 function SessionCard({ s, now, latest, tokenRevision }: { s: UnifiedSession; now: number; latest: boolean; tokenRevision: string }) {
   const [userExpanded, setUserExpanded] = useState<boolean | null>(null);
   const expanded = userExpanded ?? latest;
@@ -294,6 +309,7 @@ function SessionCard({ s, now, latest, tokenRevision }: { s: UnifiedSession; now
         <div className="mt-1 truncate font-medium" title={t.title ?? s.nativeId}>{t.title ?? s.nativeId}</div>
       </summary>
       {expanded && <div className="border-t border-zinc-200 p-2 dark:border-zinc-800">
+        <SessionKnowledge s={s} />
         <SessionTokens s={s} revision={tokenRevision} />
         <Field label="状態の根拠">{`${s.status.reason} (確度 ${s.status.confidence})`}</Field>
         {t.activeTool && <Field label="実行中のツール">{`${t.activeTool.name}: ${t.activeTool.input}`}</Field>}

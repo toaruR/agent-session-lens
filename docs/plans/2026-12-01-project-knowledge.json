@@ -1,0 +1,538 @@
+{
+  "plan_version": 1,
+  "summary": "確定設計 docs/spec/design-project-knowledge.md を実装する 10 タスクの DAG。実行順は T001 > T002 > T003 > T004 > T005 > T006 > T007 > T008 > T009 > T010。各 task は 1〜2 round、依存先だけを前提にした小さいコミットにし、各停止点で workspace test が green である。高リスクの永続化/ACL/破損隔離、projectKey 境界、秘密除外を UI より先に確立する。ロールバックは依存する後続コミットから逆順に git revert する。実行中に生成され得る唯一の新しい利用者データは %APPDATA%\\agent-session-lens\\knowledge-v1.json（失敗時 .tmp/.bad）であり、revert はこれを削除しない。設計 §10 の非対象（ログ書換え、同期、跨プロジェクト提供、agent prompt 注入、自動実行、他 client 書込み）は全 task で追加しない。",
+  "assumptions": [
+    "上流 design session rl_01M8PH4C2GPYBGZ31XVV01K4DH の確定 artifact digest は sha256:3b54159b9f6e2d00c085b8cd6ead422a285bd9381b8051c83c4e82ecfaa5e3ac。",
+    "Coverage §1 purpose/non-goals -> T003,T005,T008,T010; §2 identifiers/constants/invariants -> T001,T002,T004,T006,T009; §3 boundary/storage -> T002,T003,T005,T007; §4 record/extraction/dedup -> T001,T003,T004; §5 command contract -> T004,T006,T007,T008; §6 numeric/roundtrip -> T001,T002,T004,T009; §7 K1-K8 -> T002,T003,T005,T006,T010; §8 defenses -> T002,T003,T005,T006,T008; §9 A1-A12 -> T002,T004,T005,T006,T008,T009,T010; §10 non-goals -> T010.",
+    "A1,T005; A2,T005; A3,T004; A4,T004,T006; A5,T004; A6,T003,T006; A7,T002; A8,T009; A9,T005; A10,T008; A11,T002; A12,T006。",
+    "既存 ProjectResolver、Aggregator、redact::sanitize、Clock、IpcError、Tauri command と React UI を拡張点として使い、既存 session/settings/token/original-log 永続形式を変更しない。",
+    "Decision/acceptance/failure map: §1 目的と非対象=T005/T008/T010; §2 用語、識別子、既定値=T001; 検査不変条件=T001/T002/T004; §3 構成とプロジェクト境界=T002/T005/T007; §4.1 レコード形式=T001/T002; §4.2 抽出規則=T003/T005; §4.3 重複、訂正、失効=T002/T004; §5 外部インターフェース=T004/T006/T007/T008; §6 数値境界、往復復元、検算=T001/T002/T003/T004/T009; §6.1 抽出待機の再現可能な端末 probe=T003/T010; §6.2 数値規則の独立 synthesize probe=T009; §7 失敗モードと一対一の動作=T002/T003/T005/T006/T007/T010; §8 機密分離と防御上の選択=T002/T003/T005/T006/T008/T010; §9 受入れシナリオ A1=T005,A2=T005,A3=T004,A4=T004,T006,A5=T004,A6=T003,T006,A7=T002,A8=T009,A9=T005,A10=T008,A11=T002,A12=T006; §10 非対象=T008/T010; K1=T005,K2=T003/T005,K3=T003,K4=T003,K5=T002/T006,K6=T002,K7=T006,K8=T006。",
+    "test 名は各 task が新設する。各 acceptance の oracle= は当該 task の verify にある unfiltered test target 又は probe で実行する named test/probe。Cargo の個別 filter は使用しない（zero matched で成功する誤判定を防ぐ）。verify は repository root の PowerShell で実行し、明記しない command の期待 exit code も 0。task 完了時はその task の verify 全件と cargo test --workspace を実行する。",
+    "DAG check recipe: PowerShell で JSON を ConvertFrom-Json し、task ID 集合に対して (1) unknown dependency が 0、(2) Kahn traversal の未処理 node が 0、(3) 各 iteration の ready node 数が 1、(4) in/out degree とも 0 の isolated task が 0 を assert する。期待順序は T001>T002>T003>T004>T005>T006>T007>T008>T009>T010。",
+    "safe checkpoints and generated-data cleanup ownership: T002 は disabled-safe store（temp store/.tmp/.bad fixture は T002 test が cleanup）、T004 は UI 未接続の queryable domain（temp snapshots は T004 test が cleanup）、T006 は IPC contract（payload fixtures は T006 test が cleanup）、T007 は backend 接続（runtime temp config は T007 test が cleanup）、T008 は利用者表示（DOM/session state は T008 test が cleanup）、T009 は probe output/synthetic snapshots（T009 probe が cleanup）、T010 は traceability fixtures（T010 test が cleanup）。各 checkpoint は後続を実装せず停止可能で、rollback は逆依存順に task の commit だけを戻し、実利用者 knowledge-v1.json を削除しない。"
+  ],
+  "tasks": [
+    {
+      "id": "T001",
+      "title": "知見ドメイン型、正規化、検証定数を追加する",
+      "intent": "lens-core に KnowledgeRecord/Evidence/状態/kind/suppressed、UUID、NFC・空白正規化、claimKey、locator と evidence の不変条件を追加する。§2 の定数を一箇所に置き、invalid 値、claim 長、evidence 件数、RFC3339、revision を境界で拒否する。",
+      "design_refs": [
+        "2. 用語、識別子、既定値",
+        "検査不変条件",
+        "4.1 レコード形式",
+        "6. 数値境界、往復復元、検算"
+      ],
+      "depends_on": [],
+      "changes": [
+        {
+          "path": "crates/lens-core/src/knowledge.rs",
+          "kind": "add"
+        },
+        {
+          "path": "crates/lens-core/src/consts.rs",
+          "kind": "modify"
+        },
+        {
+          "path": "crates/lens-core/src/lib.rs",
+          "kind": "modify"
+        },
+        {
+          "path": "crates/lens-core/tests/knowledge_model.rs",
+          "kind": "add"
+        }
+      ],
+      "acceptance": [
+        "oracle=knowledge_model::constants_are_single_source: §2 の全 enum 値、KNOWLEDGE_SCHEMA_VERSION、閾値、上限を公開定数で一度だけ定義する。",
+        "oracle=knowledge_model::claim_key_normalizes_then_hashes: NFC、trim、連続空白正規化後の claimKey は projectKey + 改行 + normalizedClaim の SHA-256 と一致する。",
+        "oracle=knowledge_model::claim_length_boundaries: claim 500 chars を受理し 501 chars を拒否する。",
+        "oracle=knowledge_model::evidence_count_boundaries: evidence 0/4 件を拒否し 1/3 件を受理する。",
+        "oracle=knowledge_model::locator_and_enum_validation: line/step 0 と未知 enum を拒否する。",
+        "oracle=knowledge_model::record_validation_normalizes_evidence: 同一 evidence を一件に正規化し、revision と RFC3339 を要求する。",
+        "oracle=knowledge_model::record_validation_rejects_unsafe_excerpt: 秘密又は空 excerpt を永続候補から除外する。",
+        "stop state: 保存機構なしの純粋 domain/API。revert はこの task の commit のみで、利用者データなし。"
+      ],
+      "verify": [
+        {
+          "command": "cargo test -p lens-core --test knowledge_model",
+          "expect_exit_code": 0
+        },
+        {
+          "command": "cargo test --workspace",
+          "expect_exit_code": 0
+        }
+      ],
+      "estimate_rounds": 2
+    },
+    {
+      "id": "T002",
+      "title": "原子的 KnowledgeStore、ACL、破損隔離を実装する",
+      "intent": "knowledge-v1.json の load/save と injectable filesystem を実装する。same-directory tmp/rename 成功後だけ memory を更新し、current-user ACL 要求・失敗、schema/version/record 不正、.bad quarantine、GC を disabled-safe に扱う。",
+      "design_refs": [
+        "3. 構成とプロジェクト境界",
+        "4.1 レコード形式",
+        "4.3 重複、訂正、失効",
+        "6. 数値境界、往復復元、検算",
+        "7. 失敗モードと一対一の動作",
+        "9. 受入れシナリオ"
+      ],
+      "depends_on": [
+        "T001"
+      ],
+      "changes": [
+        {
+          "path": "crates/lens-core/src/knowledge_store.rs",
+          "kind": "add"
+        },
+        {
+          "path": "crates/lens-core/src/lib.rs",
+          "kind": "modify"
+        },
+        {
+          "path": "crates/lens-core/tests/knowledge_store.rs",
+          "kind": "add"
+        }
+      ],
+      "acceptance": [
+        "oracle=knowledge_store::atomic_save_replaces_snapshot_only_after_rename: UTF-8 全量 tmp write と同一 directory rename 成功後だけ snapshot を置換する。",
+        "oracle=knowledge_store::save_failures_preserve_bytes_and_snapshot: write/rename/ACL 注入失敗は knowledge_save_failed と disabled を返し、旧 bytes と memory を不変にする。",
+        "oracle=knowledge_store::corrupt_inputs_disable_without_mutation: 不正 JSON、version=2、不正 locator は knowledge_store_corrupt と knowledge_store_unavailable にし、元 bytes を変更しない。",
+        "oracle=knowledge_store::successful_quarantine_keeps_single_identical_bad_copy: 成功した .bad は同一 bytes を一個だけ持つ。",
+        "oracle=knowledge_store::quarantine_failure_emits_once: quarantine 失敗は knowledge_quarantine_failed を一回だけ追加する。",
+        "oracle=knowledge_store::lifecycle_gc_roundtrips: fake clock の stale/retracted/expired 遷移と 30 日 GC は退避/再読込後に復元可能である。",
+        "stop state: UI/ingest なしで安全な store。"
+      ],
+      "verify": [
+        {
+          "command": "cargo test -p lens-core --test knowledge_store",
+          "expect_exit_code": 0
+        },
+        {
+          "command": "cargo test --workspace",
+          "expect_exit_code": 0
+        }
+      ],
+      "estimate_rounds": 2
+    },
+    {
+      "id": "T003",
+      "title": "抽出 coordinator と三段 redaction を実装する",
+      "intent": "安定 adapter record を入力とする純粋 extractor と coordinator を追加する。15 秒 debounce、source/native/ordinal-step/projectKey watermark、partial/縮小/fork 不明停止、sanitize 後 excerpt と secret 再検出を実装し、ログ本文を保存しない。",
+      "design_refs": [
+        "3. 構成とプロジェクト境界",
+        "4.1 レコード形式",
+        "4.2 抽出規則",
+        "6. 数値境界、往復復元、検算",
+        "7. 失敗モードと一対一の動作",
+        "8. 機密分離と防御上の選択",
+        "9. 受入れシナリオ"
+      ],
+      "depends_on": [
+        "T001",
+        "T002"
+      ],
+      "changes": [
+        {
+          "path": "crates/lens-core/src/knowledge_extract.rs",
+          "kind": "add"
+        },
+        {
+          "path": "crates/lens-core/src/redact.rs",
+          "kind": "modify"
+        },
+        {
+          "path": "crates/lens-core/tests/knowledge_extract.rs",
+          "kind": "add"
+        }
+      ],
+      "acceptance": [
+        "oracle=knowledge_extract::candidate_filter_rejects_unverified_and_low_confidence: 検証なし推測、error-only、未解決質問、project 外、confidence 0.70 未満を保存候補にしない。",
+        "oracle=knowledge_extract::candidate_shape_requires_claim_kind_confidence_evidence: 候補は claim/kind/confidence/evidence を返す純粋処理である。",
+        "oracle=knowledge_extract::redaction_drops_unsafe_excerpt_at_each_boundary: 抽出前・保存前・IPC 前の sanitize で空、[REDACTED] のみ、秘密形状 excerpt を捨て、値/hash/locator を残さない。",
+        "oracle=knowledge_extraction_waiting_roundtrip: waiting_input と injected KnowledgeClock で t+14 は watermark=0 records=0 である。",
+        "oracle=knowledge_extraction_waiting_roundtrip: 同 fixture の t+15 は一回だけ watermark=1 records=1 になる。",
+        "oracle=knowledge_extraction_waiting_roundtrip: 同 fixture は復元後に初期 bytes へ戻る。",
+        "oracle=knowledge_extract::partial_source_does_not_advance_watermark: partial/unknown、ログ縮小、fork 境界不明は knowledge_source_partial を記録し watermark を進めない。",
+        "stop state: Store へ安全な候補を渡せるが Aggregator 未接続。"
+      ],
+      "verify": [
+        {
+          "command": "cargo test -p lens-core --test knowledge_extract",
+          "expect_exit_code": 0
+        },
+        {
+          "command": "cargo test --workspace",
+          "expect_exit_code": 0
+        }
+      ],
+      "estimate_rounds": 2
+    },
+    {
+      "id": "T004",
+      "title": "重複、訂正、canonical 検索と失効を実装する",
+      "intent": "store 上の record service に dedup、evidence union、追記型 correction、canonical query/context、stale/expiry を追加する。projectKey 完全一致だけを許可し active canonical のみを通常返却する。",
+      "design_refs": [
+        "2. 用語、識別子、既定値",
+        "検査不変条件",
+        "4.3 重複、訂正、失効",
+        "5. 外部インターフェース",
+        "6. 数値境界、往復復元、検算",
+        "9. 受入れシナリオ"
+      ],
+      "depends_on": [
+        "T002",
+        "T003"
+      ],
+      "changes": [
+        {
+          "path": "crates/lens-core/src/knowledge_store.rs",
+          "kind": "modify"
+        },
+        {
+          "path": "crates/lens-core/src/knowledge_service.rs",
+          "kind": "add"
+        },
+        {
+          "path": "crates/lens-core/tests/knowledge_service.rs",
+          "kind": "add"
+        }
+      ],
+      "acceptance": [
+        "oracle=knowledge_service::dedup_unions_evidence_and_increments_revision: 同一 claimKey の active/stale は knowledgeId を増やさず evidence 最大 3 の和集合と revision+1 にする。",
+        "oracle=knowledge_service::dedup_uses_max_confidence_and_verified_at: dedup は max confidence と max verifiedAt を保持する。",
+        "oracle=knowledge_service::correction_retracts_predecessor_atomically: 訂正は旧 record を corrected/retracted revision+1、新 record を supersedes=旧 id として同一 atomic save にする。",
+        "oracle=knowledge_service::query_excludes_retracted_and_expired: retracted/expired は query/context/includeStale から除外する。",
+        "oracle=knowledge_service::query_normalizes_filters_orders_and_limits: query は NFC token AND、default 20/max 50、confidence desc/verifiedAt desc/id asc、canonical 一件だけを返す。",
+        "oracle=knowledge_service::context_limits_active_items: context は active 最大 5 と truncated/suppressed を返す。",
+        "oracle=knowledge_service::stale_and_gc_boundaries: 180 日ちょうどで stale、stale は includeStale のみ、retracted/expired は 30 日後 GC。",
+        "stop state: backend service を unit test で使用可、IPC/UI 未接続。"
+      ],
+      "verify": [
+        {
+          "command": "cargo test -p lens-core --test knowledge_service",
+          "expect_exit_code": 0
+        },
+        {
+          "command": "cargo test --workspace",
+          "expect_exit_code": 0
+        }
+      ],
+      "estimate_rounds": 2
+    },
+    {
+      "id": "T005",
+      "title": "Aggregator のプロジェクト境界と3 client ingest を接続する",
+      "intent": "既存 Aggregator/ProjectResolver の ProjectRef.key を唯一の所属根拠として KnowledgeCoordinator に渡す。Claude/Codex/AGY の安定 records を接続し、remote と no_project を保存対象外にする。",
+      "design_refs": [
+        "1. 目的と非対象",
+        "3. 構成とプロジェクト境界",
+        "4.2 抽出規則",
+        "7. 失敗モードと一対一の動作",
+        "8. 機密分離と防御上の選択",
+        "9. 受入れシナリオ"
+      ],
+      "depends_on": [
+        "T003",
+        "T004"
+      ],
+      "changes": [
+        {
+          "path": "crates/lens-core/src/aggregator.rs",
+          "kind": "modify"
+        },
+        {
+          "path": "crates/lens-core/src/claude.rs",
+          "kind": "modify"
+        },
+        {
+          "path": "crates/lens-core/src/codex.rs",
+          "kind": "modify"
+        },
+        {
+          "path": "crates/lens-core/src/agy.rs",
+          "kind": "modify"
+        },
+        {
+          "path": "crates/lens-core/tests/knowledge_ingest.rs",
+          "kind": "add"
+        }
+      ],
+      "acceptance": [
+        "oracle=knowledge_ingest::only_resolved_project_key_is_forwarded: complete/waiting_input の resolved ProjectRef.key だけを渡し、本文 path/title/親子/近接時刻から projectKey を推測しない。",
+        "oracle=knowledge_ingest::all_supported_sources_preserve_evidence: Claude/Codex/AGY fixture は source/line 又は step/excerpt hash を持つ active record を同一 project に作る。",
+        "oracle=knowledge_ingest::ingest_does_not_modify_original_logs: supported-client ingest は元ログを変更しない。",
+        "oracle=knowledge_ingest::mnt_c_and_windows_path_share_project: Windows /mnt/c と C: は既存 resolver 結果で同一 project になる。",
+        "oracle=knowledge_ingest::wsl_project_boundary_is_exact: wsl:Ubuntu:/home は別 query へ漏れない。",
+        "oracle=knowledge_ingest::remote_and_unattributed_are_not_stored: claude-app-remote は開始通知だけ、projects=[]/unattributed は no_project で保存しない。",
+        "oracle=knowledge_ingest::partial_fork_preserves_existing_monitoring: partial fork は source_partial にし既存 session 表示と監視を止めない。",
+        "stop state: ingest から store まで動くが Tauri/UI は未接続。"
+      ],
+      "verify": [
+        {
+          "command": "cargo test -p lens-core --test knowledge_ingest",
+          "expect_exit_code": 0
+        },
+        {
+          "command": "cargo test --workspace",
+          "expect_exit_code": 0
+        }
+      ],
+      "estimate_rounds": 2
+    },
+    {
+      "id": "T006",
+      "title": "知見 IPC service と固定エラー契約を追加する",
+      "intent": "get_project_knowledge、get_session_knowledge_context、correct_knowledge を core IPC service として実装する。入力 validation、同 project evidence、固定 message の {code,message}、優先順位を確定し、payload を再 sanitize する。",
+      "design_refs": [
+        "5. 外部インターフェース",
+        "7. 失敗モードと一対一の動作",
+        "8. 機密分離と防御上の選択",
+        "9. 受入れシナリオ"
+      ],
+      "depends_on": [
+        "T004",
+        "T005"
+      ],
+      "changes": [
+        {
+          "path": "crates/lens-core/src/ipc.rs",
+          "kind": "modify"
+        },
+        {
+          "path": "crates/lens-core/tests/knowledge_ipc.rs",
+          "kind": "add"
+        }
+      ],
+      "acceptance": [
+        "oracle=knowledge_ipc::commands_use_camel_case_schema: 3 command は設計表どおりの camelCase 入出力を使う。",
+        "oracle=knowledge_ipc::command_error_codes_match_contract: invalid_argument/project_not_found/session_not_found/knowledge_store_unavailable/knowledge_save_failed を設計表どおりに返す。",
+        "oracle=knowledge_ipc::fixed_messages_exclude_input_and_content: message は入力値、claim、path、excerpt を含まない固定文言である。",
+        "oracle=knowledge_ipc::read_unavailable_and_empty_success: read は store unavailable 時に失敗し、0 knowledge は空配列成功にする。",
+        "oracle=knowledge_ipc::correction_requires_same_project_known_evidence: correct は 1〜3 known same-project evidence の replacement だけを受ける。",
+        "oracle=knowledge_ipc::correction_conflict_preserves_store: retracted/expired 又は別 project evidence は invalid_argument で bytes/revisions/state/successor/canonical query を不変にする。",
+        "oracle=knowledge_ipc::secret_never_enters_ipc_payload: API 出力を sanitize し、secret fixture は value/hash/locator を payload に含めない。",
+        "stop state: Tauri register 前の testable IPC contract。"
+      ],
+      "verify": [
+        {
+          "command": "cargo test -p lens-core --test knowledge_ipc",
+          "expect_exit_code": 0
+        },
+        {
+          "command": "cargo test --workspace",
+          "expect_exit_code": 0
+        }
+      ],
+      "estimate_rounds": 2
+    },
+    {
+      "id": "T007",
+      "title": "Tauri state と知見 commands を配線する",
+      "intent": "knowledge store/coordinator を Shared state とアプリ起動へ接続し、Tauri command registration と config directory を追加する。通常 ingest/監視を store failure から隔離する。",
+      "design_refs": [
+        "3. 構成とプロジェクト境界",
+        "5. 外部インターフェース",
+        "7. 失敗モードと一対一の動作",
+        "9. 受入れシナリオ"
+      ],
+      "depends_on": [
+        "T005",
+        "T006"
+      ],
+      "changes": [
+        {
+          "path": "src-tauri/src/state.rs",
+          "kind": "modify"
+        },
+        {
+          "path": "src-tauri/src/commands.rs",
+          "kind": "modify"
+        },
+        {
+          "path": "src-tauri/src/main.rs",
+          "kind": "modify"
+        },
+        {
+          "path": "src-tauri/src/ingest.rs",
+          "kind": "modify"
+        },
+        {
+          "path": "src-tauri/tests/knowledge_commands.rs",
+          "kind": "add"
+        }
+      ],
+      "acceptance": [
+        "oracle=knowledge_commands::startup_uses_settings_config_directory: アプリは settings と同じ config directory の store を起動する。",
+        "oracle=knowledge_commands::all_knowledge_commands_are_registered: 3 commands を invoke handler に登録する。",
+        "oracle=knowledge_commands::disabled_store_isolates_existing_runtime_features: store disabled/save failure でも Aggregator の session/project 表示、ログ監視、token 計算は継続し、read/write だけ固定 error を返す。",
+        "oracle=knowledge_commands::runtime_test_uses_temp_store: runtime test は command registration と Shared lock の失敗分離を確認し、実利用者 store を使わない。",
+        "stop state: backend command が live、frontend 未変更。"
+      ],
+      "verify": [
+        {
+          "command": "cargo test -p agent-session-lens --test knowledge_commands",
+          "expect_exit_code": 0
+        },
+        {
+          "command": "cargo check -p agent-session-lens",
+          "expect_exit_code": 0
+        },
+        {
+          "command": "cargo test --workspace",
+          "expect_exit_code": 0
+        }
+      ],
+      "estimate_rounds": 1
+    },
+    {
+      "id": "T008",
+      "title": "新規 session の非モーダル知見表示を追加する",
+      "intent": "React に get_session_knowledge_context 呼出しと「過去の知見」領域を追加する。最初の user message 後一度だけ active 最大5件を表示し、agent input、元ログ、別 project の payload を変更しない。",
+      "design_refs": [
+        "5. 外部インターフェース",
+        "8. 機密分離と防御上の選択",
+        "9. 受入れシナリオ",
+        "10. 非対象"
+      ],
+      "depends_on": [
+        "T007"
+      ],
+      "changes": [
+        {
+          "path": "package.json",
+          "kind": "modify"
+        },
+        {
+          "path": "src/types.ts",
+          "kind": "modify"
+        },
+        {
+          "path": "src/App.tsx",
+          "kind": "modify"
+        },
+        {
+          "path": "src/knowledgeContext.ts",
+          "kind": "add"
+        },
+        {
+          "path": "src/knowledgeContext.test.ts",
+          "kind": "add"
+        }
+      ],
+      "acceptance": [
+        "oracle=knowledgeContext::loads_once_after_first_user_message: 新規 session の最初の user message 後だけ context を取得する。",
+        "oracle=knowledgeContext::renders_unsuppressed_context_limit_and_truncation: suppressed が無い時だけ non-modal の過去の知見として items 最大5件と truncated を表示する。",
+        "oracle=knowledgeContext::rerender_does_not_redisplay: 同一 session では rerender/refresh 後も一度だけ表示する。",
+        "oracle=knowledgeContext::suppressed_context_is_hidden: no_project/no_active_knowledge/source_partial/store_disabled は UI 表示を抑止する。",
+        "oracle=knowledgeContext::invoke_has_no_foreign_project_key: UI は invoke payload に sessionUid 以外の別 project key を加えない。",
+        "oracle=knowledgeContext::ui_does_not_write_or_execute: agent prompt/log 書込み・自動実行を行わない。",
+        "stop state: 利用者に read-only 候補を表示できる。"
+      ],
+      "verify": [
+        {
+          "command": "npm exec vitest run src/knowledgeContext.test.ts",
+          "expect_exit_code": 0
+        },
+        {
+          "command": "npm run build",
+          "expect_exit_code": 0
+        },
+        {
+          "command": "cargo test --workspace",
+          "expect_exit_code": 0
+        }
+      ],
+      "estimate_rounds": 1
+    },
+    {
+      "id": "T009",
+      "title": "設計数値の独立 synthesis probe を固定する",
+      "intent": "実装とは独立した PowerShell probe を .cache に追加し、§6 の schema/confidence/provider/limit/length/count/revision/expiry/GC/debounce の境界と JSON bytes roundtrip を合成 snapshot で検査する。",
+      "design_refs": [
+        "6. 数値境界、往復復元、検算",
+        "6.2 数値規則の独立 synthesize probe",
+        "9. 受入れシナリオ"
+      ],
+      "depends_on": [
+        "T008"
+      ],
+      "changes": [
+        {
+          "path": ".cache/verify-project-knowledge-design-rules.ps1",
+          "kind": "add"
+        },
+        {
+          "path": "crates/lens-core/tests/knowledge_numeric.rs",
+          "kind": "add"
+        }
+      ],
+      "acceptance": [
+        "oracle=verify-project-knowledge-design-rules.ps1: probe は store/clock/fixture に依存せず、表の全 boundary を合成する。",
+        "oracle=verify-project-knowledge-design-rules.ps1: stdout は numeric_rule_cases=31 status=ok と roundtrip_cases=10 status=ok の二行だけを出す。",
+        "oracle=knowledge_numeric::real_roundtrip_boundaries: Rust regression は同じ境界で real store/service の復元を検査する。",
+        "oracle=knowledge_numeric::probe_does_not_replace_regression: probe 成功が実装 test を置換しない。",
+        "stop state: CI/端末で数値契約を単独検証可能。"
+      ],
+      "verify": [
+        {
+          "command": "powershell -NoProfile -ExecutionPolicy Bypass -File .cache/verify-project-knowledge-design-rules.ps1",
+          "expect_exit_code": 0
+        },
+        {
+          "command": "cargo test -p lens-core --test knowledge_numeric",
+          "expect_exit_code": 0
+        },
+        {
+          "command": "cargo test --workspace",
+          "expect_exit_code": 0
+        }
+      ],
+      "estimate_rounds": 1
+    },
+    {
+      "id": "T010",
+      "title": "受入れシナリオと非対象の最終 traceability を監査する",
+      "intent": "A1-A12、K1-K8、§6.1 の出力、§10 非対象を既存/new regression test へ固定マッピングし、全 workspace gate を実行する。",
+      "design_refs": [
+        "1. 目的と非対象",
+        "6.1 抽出待機の再現可能な端末 probe",
+        "7. 失敗モードと一対一の動作",
+        "9. 受入れシナリオ",
+        "10. 非対象"
+      ],
+      "depends_on": [
+        "T009"
+      ],
+      "changes": [
+        {
+          "path": "crates/lens-core/tests/knowledge_traceability.rs",
+          "kind": "add"
+        },
+        {
+          "path": "crates/lens-core/tests/knowledge_traceability.json",
+          "kind": "add"
+        }
+      ],
+      "acceptance": [
+        "oracle=knowledge_traceability::all_design_ids_map_to_named_tests: traceability data は A1-A12、K1-K8、K6 quarantine failure、§6.1 を漏れなく named test に一対一以上で対応付ける。",
+        "oracle=knowledge_traceability::unknown_or_missing_ids_fail: traceability data の欠落又は未知 ID を失敗にする。",
+        "oracle=knowledge_traceability::non_goals_have_no_new_source_path: project 間自動提供、agent input 注入、network client、元ログ書込みを新規 source path に持ち込まないことを静的に検査する。",
+        "oracle=cargo test --workspace and npm run build: workspace test と frontend build が成功する。"
+      ],
+      "verify": [
+        {
+          "command": "cargo test -p lens-core --test knowledge_traceability",
+          "expect_exit_code": 0
+        },
+        {
+          "command": "cargo test --workspace",
+          "expect_exit_code": 0
+        },
+        {
+          "command": "npm run build",
+          "expect_exit_code": 0
+        }
+      ],
+      "estimate_rounds": 2
+    }
+  ]
+}

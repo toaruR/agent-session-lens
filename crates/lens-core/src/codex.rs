@@ -1,9 +1,42 @@
 //! Codex CLI adapter (rollout-v1, architecture-v3 §2.2).
 
+use crate::knowledge::KnowledgeKind;
+use crate::knowledge_extract::{CandidateEvidence, KnowledgeCandidate};
 use crate::model::SessionKind;
 use crate::session::{SessionState, TurnEnd};
 use crate::util::{parse_ts, str_at, tool_input_summary};
 use serde_json::Value;
+
+/// Converts an already-stable Codex transcript item into a candidate.
+pub fn knowledge_candidate(
+    session_uid: &str,
+    line: u64,
+    text: &str,
+    observed_at: &str,
+) -> Option<KnowledgeCandidate> {
+    let lower = text.to_ascii_lowercase();
+    let verified = [
+        "test passed",
+        "tests passed",
+        "exit 0",
+        "verified",
+        "confirmed",
+    ]
+    .iter()
+    .any(|marker| lower.contains(marker));
+    (line > 0 && verified).then(|| KnowledgeCandidate {
+        claim: text.to_owned(),
+        kind: KnowledgeKind::Fact,
+        confidence: 0.9,
+        evidence: vec![CandidateEvidence {
+            session_uid: session_uid.to_owned(),
+            source: "codex".to_owned(),
+            locator: format!("line:{line}"),
+            excerpt: text.to_owned(),
+            observed_at: observed_at.to_owned(),
+        }],
+    })
+}
 
 /// Per-file parsing context. One rollout file holds exactly one session.
 #[derive(Debug, Default, Clone)]

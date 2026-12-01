@@ -172,6 +172,13 @@ pub fn ingest(app: AppHandle, stop: Arc<AtomicBool>) {
                 }
                 sv_sources.insert(name.clone(), sids);
             }
+            // Knowledge is optional.  The core store fail-closes itself; its disabled/save
+            // state must never stop aggregation, monitoring, or token calculation.
+            {
+                let mut coordinator = lock(&shared.knowledge_coordinator);
+                let mut knowledge = lock(&shared.knowledge);
+                let _ = agg.ingest_knowledge(&mut coordinator, &mut knowledge);
+            }
             agg.tick();
             agg.take_events()
         };

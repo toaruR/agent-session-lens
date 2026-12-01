@@ -7,10 +7,17 @@ mod state;
 mod title_settings;
 mod wsl;
 
-use commands::{editors_without_title_path, focus_project, get_health, get_project_detail, get_session_tokens, install_title_path, list_projects, reveal_project, set_distro_enabled, set_source_root};
+use commands::{
+    correct_knowledge, editors_without_title_path, focus_project, get_health, get_project_detail,
+    get_project_knowledge, get_session_knowledge_context, get_session_tokens, install_title_path,
+    list_projects, reveal_project, set_distro_enabled, set_source_root,
+};
 use lens_core::aggregator::Aggregator;
-use lens_core::clock::{Clock, SystemClock};
+use lens_core::clock::SystemClock;
 use lens_core::ipc::Phase;
+use lens_core::knowledge_extract::KnowledgeCoordinator;
+use lens_core::knowledge_service::KnowledgeService;
+use lens_core::knowledge_store::{KnowledgeStore, RealKnowledgeFs};
 use lens_core::settings::{RealFs, SettingsStore};
 use state::{lock, settings_dir, Shared, Worker};
 use std::sync::atomic::Ordering;
@@ -19,16 +26,24 @@ use std::sync::atomic::AtomicBool;
 use tauri::{Manager, RunEvent};
 
 fn main() {
-    let clock: Arc<dyn Clock> = Arc::new(SystemClock);
+    let clock = Arc::new(SystemClock);
+    let config_dir = settings_dir();
     let shared = Shared {
-        agg: Mutex::new(Aggregator::new(clock)),
+        agg: Mutex::new(Aggregator::new(clock.clone())),
         phase: Mutex::new(Phase::NotStarted),
         health: Mutex::new(Vec::new()),
-        store: Mutex::new(SettingsStore::load(RealFs, settings_dir())),
+        store: Mutex::new(SettingsStore::load(RealFs, config_dir.clone())),
         known_distros: Mutex::new(Vec::new()),
         known_sources: Mutex::new(Vec::new()),
         session_paths: Mutex::new(Default::default()),
-        tokens: Mutex::new(lens_core::tokens::TokenCache::load(settings_dir().join("session-tokens.json"))),
+        tokens: Mutex::new(lens_core::tokens::TokenCache::load(
+            config_dir.join("session-tokens.json"),
+        )),
+        knowledge: Mutex::new(KnowledgeService::new(
+            KnowledgeStore::load(RealKnowledgeFs, config_dir, clock.clone()),
+            clock.clone(),
+        )),
+        knowledge_coordinator: Mutex::new(KnowledgeCoordinator::new(clock)),
     };
     let stop = Arc::new(AtomicBool::new(false));
 
@@ -55,7 +70,10 @@ fn main() {
             reveal_project,
             focus_project,
             editors_without_title_path,
-            install_title_path
+            install_title_path,
+            get_project_knowledge,
+            get_session_knowledge_context,
+            correct_knowledge
         ])
         .setup(move |app| {
             let handle = app.handle().clone();

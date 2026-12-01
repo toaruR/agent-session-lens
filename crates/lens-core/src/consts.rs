@@ -30,6 +30,25 @@ pub const AWS_LEN: usize = 16;
 pub const R4_WORDS: [&str; 5] = ["TOKEN", "SECRET", "PASSWORD", "API_?KEY", "CSRF"];
 pub const SETTINGS_PATH: &str = r"%APPDATA%\agent-session-lens\settings.json";
 pub const HELPER_PATH: &str = "/usr/local/bin/lens-wsl-helper";
+pub const KNOWLEDGE_SCHEMA_VERSION: u32 = 1;
+pub const EXTRACT_MIN_CONFIDENCE: f64 = 0.70;
+pub const AUTO_PROVIDE_LIMIT: usize = 5;
+pub const SEARCH_LIMIT_DEFAULT: usize = 20;
+pub const SEARCH_LIMIT_MAX: usize = 50;
+pub const EVIDENCE_MAX_CHARS: usize = 240;
+pub const CLAIM_MAX_CHARS: usize = 500;
+pub const STALE_AFTER_DAYS: i64 = 180;
+pub const PURGE_AFTER_DAYS: i64 = 30;
+pub const EXTRACTION_DEBOUNCE_SECS: i64 = 15;
+pub const KNOWLEDGE_KINDS: [&str; 4] = ["fact", "procedure", "decision", "warning"];
+pub const KNOWLEDGE_STATES: [&str; 4] = ["active", "stale", "retracted", "expired"];
+pub const KNOWLEDGE_LOCATOR_PREFIXES: [&str; 2] = ["line", "step"];
+pub const KNOWLEDGE_SUPPRESSED_REASONS: [&str; 4] = [
+    "no_project",
+    "no_active_knowledge",
+    "source_partial",
+    "store_disabled",
+];
 
 #[cfg(test)]
 mod tests {

@@ -4,6 +4,7 @@ use crate::open;
 use crate::title_settings;
 use crate::state::{lock, Shared};
 use lens_core::ipc::{self, AggregatorView, RealPathProbe};
+use lens_core::knowledge::KnowledgeKind;
 use lens_core::model::v5::{Detail, IpcError, ProjectActivity, SourceHealth};
 use lens_core::model::v5::{Origin, OriginKind, SourceState, UnifiedSession};
 use lens_core::model::{Agent, SessionKind};
@@ -35,6 +36,82 @@ pub fn get_health(state: tauri::State<'_, Shared>) -> Result<Vec<SourceHealth>, 
     let health = lock(&state.health).clone();
     let agg = lock(&state.agg);
     ipc::get_health(&AggregatorView { aggregator: &agg, phase, health })
+}
+
+/// Project-scoped knowledge search.  The Aggregator view is held only while the core IPC
+/// function validates membership, then the independent knowledge store is read.
+#[tauri::command]
+pub fn get_project_knowledge(
+    state: tauri::State<'_, Shared>,
+    project_key: String,
+    query: Option<String>,
+    limit: Option<usize>,
+    include_stale: Option<bool>,
+) -> Result<ipc::KnowledgeQueryPayload, ipc::KnowledgeIpcError> {
+    let phase = *lock(&state.phase);
+    let health = lock(&state.health).clone();
+    let agg = lock(&state.agg);
+    let knowledge = lock(&state.knowledge);
+    ipc::get_project_knowledge(
+        &AggregatorView {
+            aggregator: &agg,
+            phase,
+            health,
+        },
+        &knowledge,
+        &project_key,
+        query.as_deref(),
+        limit,
+        include_stale.unwrap_or(false),
+    )
+}
+
+/// Returns automatic, project-isolated context for one known session.
+#[tauri::command]
+pub fn get_session_knowledge_context(
+    state: tauri::State<'_, Shared>,
+    session_uid: String,
+) -> Result<ipc::KnowledgeContextPayload, ipc::KnowledgeIpcError> {
+    let phase = *lock(&state.phase);
+    let health = lock(&state.health).clone();
+    let agg = lock(&state.agg);
+    let knowledge = lock(&state.knowledge);
+    ipc::get_session_knowledge_context(
+        &AggregatorView {
+            aggregator: &agg,
+            phase,
+            health,
+        },
+        &knowledge,
+        &session_uid,
+    )
+}
+
+/// Atomically retracts a knowledge record and creates its replacement.
+#[tauri::command]
+pub fn correct_knowledge(
+    state: tauri::State<'_, Shared>,
+    knowledge_id: String,
+    replacement_claim: String,
+    kind: KnowledgeKind,
+    evidence: Vec<ipc::CorrectionEvidenceInput>,
+) -> Result<ipc::KnowledgeRecordPayload, ipc::KnowledgeIpcError> {
+    let phase = *lock(&state.phase);
+    let health = lock(&state.health).clone();
+    let agg = lock(&state.agg);
+    let mut knowledge = lock(&state.knowledge);
+    ipc::correct_knowledge(
+        &AggregatorView {
+            aggregator: &agg,
+            phase,
+            health,
+        },
+        &mut knowledge,
+        &knowledge_id,
+        &replacement_claim,
+        kind,
+        evidence,
+    )
 }
 
 /// Full log reads and cache writes run off the UI and ingestion threads.
