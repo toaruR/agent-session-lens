@@ -511,8 +511,8 @@ pub fn calculate(path: &Path, agent: Agent, native_id: &str) -> io::Result<Optio
                 if v["type"] != "assistant" {
                     continue;
                 }
-                if !session_identity(&v, path_agent.as_deref())
-                    .is_some_and(|(id, _, _)| id == native_id)
+                if session_identity(&v, path_agent.as_deref())
+                    .is_none_or(|(id, _, _)| id != native_id)
                 {
                     continue;
                 }
