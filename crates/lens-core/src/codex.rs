@@ -53,7 +53,12 @@ fn is_auto_user_block(text: &str) -> bool {
 
 fn parent_of(p: &Value) -> Option<String> {
     str_at(p, &["parent_thread_id"])
-        .or_else(|| str_at(p, &["source", "subagent", "thread_spawn", "parent_thread_id"]))
+        .or_else(|| {
+            str_at(
+                p,
+                &["source", "subagent", "thread_spawn", "parent_thread_id"],
+            )
+        })
         .map(str::to_string)
 }
 
@@ -79,7 +84,9 @@ impl CodexFile {
         if ty == "session_meta" {
             self.metas_seen += 1;
             if self.metas_seen == 1 {
-                let id = str_at(p, &["id"]).or_else(|| str_at(p, &["session_id"])).unwrap_or("unknown");
+                let id = str_at(p, &["id"])
+                    .or_else(|| str_at(p, &["session_id"]))
+                    .unwrap_or("unknown");
                 let (kind, unknown_source) = kind_of(p);
                 let mut s = SessionState::new(id, kind);
                 if unknown_source {
@@ -90,7 +97,9 @@ impl CodexFile {
                 s.writer_version = str_at(p, &["cli_version"]).map(str::to_string);
                 // session_meta is not activity: it only anchors startedAt, so a meta-only file falls back to the file mtime.
                 s.started_at = parse_ts(p.get("timestamp")).or(ts);
-                self.history_start = p.get("subagent_history_start_ordinal").and_then(Value::as_u64);
+                self.history_start = p
+                    .get("subagent_history_start_ordinal")
+                    .and_then(Value::as_u64);
                 self.session = Some(s);
             } else if self.metas_seen == 2 && self.history_start.is_none() {
                 if let Some(s) = self.session.as_mut() {
@@ -123,7 +132,10 @@ impl CodexFile {
                     }
                 }
                 Some("turn_aborted") => {
-                    let reason = format!("turn_aborted: {}", str_at(p, &["reason"]).unwrap_or("unknown"));
+                    let reason = format!(
+                        "turn_aborted: {}",
+                        str_at(p, &["reason"]).unwrap_or("unknown")
+                    );
                     s.end_turn(TurnEnd::Aborted, ts, &reason);
                 }
                 // Message bodies come from response_item only (no double ingestion).
@@ -137,7 +149,10 @@ impl CodexFile {
                         .unwrap_or_default();
                     match str_at(p, &["role"]) {
                         Some("user") => {
-                            let human: Vec<&str> = texts.into_iter().filter(|t| !is_auto_user_block(t) && !t.trim().is_empty()).collect();
+                            let human: Vec<&str> = texts
+                                .into_iter()
+                                .filter(|t| !is_auto_user_block(t) && !t.trim().is_empty())
+                                .collect();
                             if !human.is_empty() {
                                 s.human_message(&human.join("\n"), ts);
                             }
@@ -154,10 +169,15 @@ impl CodexFile {
                 Some("function_call") | Some("custom_tool_call") | Some("local_shell_call") => {
                     let id = str_at(p, &["call_id"]).unwrap_or_default().to_string();
                     let name = str_at(p, &["name"]).unwrap_or("tool");
-                    let input = p.get("arguments").or_else(|| p.get("input")).unwrap_or(&Value::Null);
+                    let input = p
+                        .get("arguments")
+                        .or_else(|| p.get("input"))
+                        .unwrap_or(&Value::Null);
                     s.tool_start(id, name, &tool_input_summary(input), ts);
                 }
-                Some("function_call_output") | Some("custom_tool_call_output") | Some("local_shell_call_output") => {
+                Some("function_call_output")
+                | Some("custom_tool_call_output")
+                | Some("local_shell_call_output") => {
                     if let Some(id) = str_at(p, &["call_id"]) {
                         s.tool_end(id);
                     }

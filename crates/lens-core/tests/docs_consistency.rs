@@ -16,7 +16,11 @@ fn doc() -> String {
 }
 
 fn missing(doc: &str, items: &[String]) -> Vec<String> {
-    items.iter().filter(|i| !doc.contains(&format!("`{i}`"))).cloned().collect()
+    items
+        .iter()
+        .filter(|i| !doc.contains(&format!("`{i}`")))
+        .cloned()
+        .collect()
 }
 
 fn schema() -> Value {
@@ -39,9 +43,14 @@ fn doc_lists_every_ipc_error_code() {
 
 fn handler_commands() -> Vec<String> {
     let src = read("src-tauri/src/main.rs");
-    let start = src.find("generate_handler![").expect("generate_handler!") + "generate_handler![".len();
+    let start =
+        src.find("generate_handler![").expect("generate_handler!") + "generate_handler![".len();
     let end = start + src[start..].find(']').unwrap();
-    src[start..end].split(',').map(|c| c.trim().to_string()).filter(|c| !c.is_empty()).collect()
+    src[start..end]
+        .split(',')
+        .map(|c| c.trim().to_string())
+        .filter(|c| !c.is_empty())
+        .collect()
 }
 
 #[test]
@@ -52,13 +61,18 @@ fn doc_lists_every_tauri_command_and_no_extra() {
     let m = missing(&d, &cmds);
     assert!(m.is_empty(), "commands missing from doc: {m:?}");
     // Every `#[tauri::command]` fn must be registered.
-    let defined: usize = read("src-tauri/src/commands.rs").matches("#[tauri::command]").count();
+    let defined: usize = read("src-tauri/src/commands.rs")
+        .matches("#[tauri::command]")
+        .count();
     assert_eq!(defined, cmds.len());
     // Table rows in section 1 name only registered commands.
     let sec = d.split("## 2.").next().unwrap();
     for line in sec.lines().filter(|l| l.starts_with("| `")) {
         let name = line.trim_start_matches("| `").split('`').next().unwrap();
-        assert!(cmds.iter().any(|c| c == name), "doc row for unknown command {name}");
+        assert!(
+            cmds.iter().any(|c| c == name),
+            "doc row for unknown command {name}"
+        );
     }
 }
 
@@ -66,9 +80,19 @@ fn doc_lists_every_tauri_command_and_no_extra() {
 fn doc_lists_every_event_name() {
     let d = doc();
     let ingest = read("src-tauri/src/ingest.rs");
-    for ev in ["projects_changed", "project_detail_changed", "health_changed"] {
-        assert!(d.contains(&format!("`{ev}`")), "event {ev} missing from doc");
-        assert!(ingest.contains(&format!("emit(\"{ev}\"")), "event {ev} not emitted by code");
+    for ev in [
+        "projects_changed",
+        "project_detail_changed",
+        "health_changed",
+    ] {
+        assert!(
+            d.contains(&format!("`{ev}`")),
+            "event {ev} missing from doc"
+        );
+        assert!(
+            ingest.contains(&format!("emit(\"{ev}\"")),
+            "event {ev} not emitted by code"
+        );
     }
 }
 
@@ -78,32 +102,60 @@ fn doc_lists_helper_exit_codes_and_stderr_tokens() {
     let d = doc();
     let mut codes = Vec::new();
     for line in cli.lines().filter(|l| l.starts_with("pub const EXIT_")) {
-        let n: u32 = line.rsplit('=').next().unwrap().trim().trim_end_matches(';').trim().parse().unwrap();
+        let n: u32 = line
+            .rsplit('=')
+            .next()
+            .unwrap()
+            .trim()
+            .trim_end_matches(';')
+            .trim()
+            .parse()
+            .unwrap();
         codes.push(n);
     }
     codes.push(101);
     assert_eq!(codes.len(), 6);
     for n in codes {
-        assert!(d.contains(&format!("| {n} |")), "exit code {n} missing from doc table");
+        assert!(
+            d.contains(&format!("| {n} |")),
+            "exit code {n} missing from doc table"
+        );
     }
-    for tok in ["usage_error", "protocol_unsupported", "root_unreadable", "stdout_failed", "internal"] {
-        assert!(d.contains(&format!("`{tok}`")), "stderr token {tok} missing from doc");
+    for tok in [
+        "usage_error",
+        "protocol_unsupported",
+        "root_unreadable",
+        "stdout_failed",
+        "internal",
+    ] {
+        assert!(
+            d.contains(&format!("`{tok}`")),
+            "stderr token {tok} missing from doc"
+        );
     }
     // Every token the CLI can emit is documented.
     for part in cli.split("fail(err, EXIT_").skip(1) {
         let tok = part.split('"').nth(1).unwrap();
-        assert!(d.contains(&format!("`{tok}`")), "cli stderr token {tok} undocumented");
+        assert!(
+            d.contains(&format!("`{tok}`")),
+            "cli stderr token {tok} undocumented"
+        );
     }
 }
 
 #[test]
 fn doc_lists_every_settings_field() {
     let s = schema();
-    let props = s["definitions"]["Settings"]["properties"].as_object().unwrap();
+    let props = s["definitions"]["Settings"]["properties"]
+        .as_object()
+        .unwrap();
     let d = doc();
     assert_eq!(props.len(), 4);
     for k in props.keys() {
-        assert!(d.contains(&format!("\"{k}\"")) || d.contains(&format!("`{k}`")), "settings field {k} missing from doc");
+        assert!(
+            d.contains(&format!("\"{k}\"")) || d.contains(&format!("`{k}`")),
+            "settings field {k} missing from doc"
+        );
     }
     assert!(d.contains("settings.json"));
     assert!(d.contains("settings.json.bad"));

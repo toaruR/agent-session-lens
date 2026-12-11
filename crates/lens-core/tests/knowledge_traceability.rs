@@ -18,6 +18,7 @@ const EXPECTED_IDS: &[&str] = &[
     "A10",
     "A11",
     "A12",
+    "A13",
     "K1",
     "K2",
     "K3",
@@ -108,6 +109,8 @@ fn non_goals_have_no_new_source_path() {
         "crates/lens-core/src/knowledge_extract.rs",
         "crates/lens-core/src/knowledge_service.rs",
         "crates/lens-core/src/knowledge_store.rs",
+        "crates/lens-core/src/bin/lens-knowledge/main.rs",
+        "crates/lens-core/src/bin/lens-knowledge/config.rs",
         "src/knowledgeContext.ts",
     ];
     let prohibited = [

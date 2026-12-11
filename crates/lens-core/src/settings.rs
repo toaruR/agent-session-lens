@@ -16,6 +16,14 @@ const SETTINGS_TMP_FILE: &str = "settings.json.tmp";
 pub const SETTINGS_LOAD_FAILED: &str = "settings_load_failed";
 pub const SETTINGS_SAVE_FAILED: &str = "settings_save_failed";
 
+pub fn user_data_dir() -> Option<PathBuf> {
+    let base = std::env::var_os("APPDATA")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))?;
+    base.is_absolute().then(|| base.join("agent-session-lens"))
+}
+
 /// File-system operations used by the settings store (injectable for tests).
 pub trait SettingsFs {
     /// `Ok(None)` when the file does not exist.

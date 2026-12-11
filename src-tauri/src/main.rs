@@ -20,9 +20,9 @@ use lens_core::knowledge_service::KnowledgeService;
 use lens_core::knowledge_store::{KnowledgeStore, RealKnowledgeFs};
 use lens_core::settings::{RealFs, SettingsStore};
 use state::{lock, settings_dir, Shared, Worker};
+use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
-use std::sync::atomic::AtomicBool;
 use tauri::{Manager, RunEvent};
 
 fn main() {
@@ -59,7 +59,10 @@ fn main() {
         }))
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .manage(shared)
-        .manage(Worker { stop: stop.clone(), handle: Mutex::new(None) })
+        .manage(Worker {
+            stop: stop.clone(),
+            handle: Mutex::new(None),
+        })
         .invoke_handler(tauri::generate_handler![
             list_projects,
             get_project_detail,
@@ -77,7 +80,9 @@ fn main() {
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
-            let h = std::thread::Builder::new().name("asl-ingest".into()).spawn(move || ingest::ingest(handle, worker_stop))?;
+            let h = std::thread::Builder::new()
+                .name("asl-ingest".into())
+                .spawn(move || ingest::ingest(handle, worker_stop))?;
             *lock(&app.state::<Worker>().handle) = Some(h);
             Ok(())
         })

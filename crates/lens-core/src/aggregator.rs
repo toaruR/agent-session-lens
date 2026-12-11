@@ -10,10 +10,13 @@ use crate::knowledge_extract::{ExtractionInput, KnowledgeCoordinator, SourceComp
 use crate::knowledge_service::KnowledgeService;
 use crate::knowledge_store::KnowledgeFs;
 use crate::model::v5::{
-    self, ActiveTool, CurrentTask, Detail, Health, Hierarchy, Origin, OriginKind, ProjectActivity, SessionProject,
-    UnifiedSession, UNATTRIBUTED_KEY,
+    self, ActiveTool, CurrentTask, Detail, Health, Hierarchy, Origin, OriginKind, ProjectActivity,
+    SessionProject, UnifiedSession, UNATTRIBUTED_KEY,
 };
-use crate::model::{Agent, Attribution, Completeness, Confidence, Diagnostic, SessionKind, Status, StatusValue, TimeSource};
+use crate::model::{
+    Agent, Attribution, Completeness, Confidence, Diagnostic, SessionKind, Status, StatusValue,
+    TimeSource,
+};
 use crate::redact::{sanitize, Field};
 use crate::session::{aggregate_updating, SessionState};
 use chrono::{DateTime, Utc};
@@ -38,9 +41,15 @@ pub fn origin_for_source(source_id: &str) -> Origin {
     match source_id.strip_prefix("wsl:") {
         Some(rest) => {
             let distro = rest.rsplit_once(':').map_or(rest, |(d, _)| d);
-            Origin { kind: OriginKind::Wsl, distro: Some(distro.to_string()) }
+            Origin {
+                kind: OriginKind::Wsl,
+                distro: Some(distro.to_string()),
+            }
         }
-        None => Origin { kind: OriginKind::Windows, distro: None },
+        None => Origin {
+            kind: OriginKind::Windows,
+            distro: None,
+        },
     }
 }
 
@@ -61,7 +70,10 @@ impl SessionInput {
     }
 
     fn parent_uid(&self) -> Option<String> {
-        self.state.parent_native.as_ref().map(|p| v5::session_uid(&self.source_id, p))
+        self.state
+            .parent_native
+            .as_ref()
+            .map(|p| v5::session_uid(&self.source_id, p))
     }
 
     fn last_activity(&self) -> Option<DateTime<Utc>> {
@@ -105,11 +117,19 @@ fn san_opt(s: &Option<String>) -> Option<String> {
 }
 
 fn sanitize_origin(o: &Origin) -> Origin {
-    Origin { kind: o.kind, distro: san_opt(&o.distro) }
+    Origin {
+        kind: o.kind,
+        distro: san_opt(&o.distro),
+    }
 }
 
 fn sanitize_row(r: &ProjectActivity) -> ProjectActivity {
-    ProjectActivity { key: san(&r.key), name: san(&r.name), origin: sanitize_origin(&r.origin), ..r.clone() }
+    ProjectActivity {
+        key: san(&r.key),
+        name: san(&r.name),
+        origin: sanitize_origin(&r.origin),
+        ..r.clone()
+    }
 }
 
 fn sanitize_session(u: UnifiedSession) -> UnifiedSession {
@@ -118,18 +138,38 @@ fn sanitize_session(u: UnifiedSession) -> UnifiedSession {
         projects: u
             .projects
             .iter()
-            .map(|p| SessionProject { key: san(&p.key), name: san(&p.name), display_path: san(&p.display_path), attribution: p.attribution })
+            .map(|p| SessionProject {
+                key: san(&p.key),
+                name: san(&p.name),
+                display_path: san(&p.display_path),
+                attribution: p.attribution,
+            })
             .collect(),
-        status: v5::Status { reason: san(&u.status.reason), ..u.status },
+        status: v5::Status {
+            reason: san(&u.status.reason),
+            ..u.status
+        },
         current_task: CurrentTask {
             title: san_opt(&u.current_task.title),
             last_user_message: san_opt(&u.current_task.last_user_message),
             last_assistant_message: san_opt(&u.current_task.last_assistant_message),
-            active_tool: u.current_task.active_tool.map(|t| ActiveTool { name: san(&t.name), input: san(&t.input), ..t }),
+            active_tool: u.current_task.active_tool.map(|t| ActiveTool {
+                name: san(&t.name),
+                input: san(&t.input),
+                ..t
+            }),
         },
         health: Health {
             completeness: u.health.completeness,
-            diagnostics: u.health.diagnostics.iter().map(|d| Diagnostic { code: san(&d.code), count: d.count }).collect(),
+            diagnostics: u
+                .health
+                .diagnostics
+                .iter()
+                .map(|d| Diagnostic {
+                    code: san(&d.code),
+                    count: d.count,
+                })
+                .collect(),
         },
         ..u
     }
@@ -149,7 +189,8 @@ fn project_keys(input: &SessionInput) -> Vec<String> {
 }
 
 fn parse_ts(s: &Option<String>) -> Option<DateTime<chrono::FixedOffset>> {
-    s.as_deref().and_then(|t| DateTime::parse_from_rfc3339(t).ok())
+    s.as_deref()
+        .and_then(|t| DateTime::parse_from_rfc3339(t).ok())
 }
 
 impl Aggregator {
@@ -183,15 +224,28 @@ impl Aggregator {
     fn detect_changes(&mut self) {
         let list = self.list_projects();
         let order: Vec<String> = list.iter().map(|r| r.key.clone()).collect();
-        let current: BTreeMap<String, ProjectActivity> = list.iter().map(|r| (r.key.clone(), r.clone())).collect();
-        let upserts: Vec<ProjectActivity> = list.into_iter().filter(|r| self.emitted.get(&r.key) != Some(r)).collect();
-        let removes: Vec<String> = self.emitted.keys().filter(|k| !current.contains_key(*k)).cloned().collect();
+        let current: BTreeMap<String, ProjectActivity> =
+            list.iter().map(|r| (r.key.clone(), r.clone())).collect();
+        let upserts: Vec<ProjectActivity> = list
+            .into_iter()
+            .filter(|r| self.emitted.get(&r.key) != Some(r))
+            .collect();
+        let removes: Vec<String> = self
+            .emitted
+            .keys()
+            .filter(|k| !current.contains_key(*k))
+            .cloned()
+            .collect();
         if upserts.is_empty() && removes.is_empty() && order == self.emitted_order {
             return;
         }
         self.emitted = current;
         self.emitted_order = order.clone();
-        self.events.push(v5::Ev::ProjectsChanged { upserts, removes, order });
+        self.events.push(v5::Ev::ProjectsChanged {
+            upserts,
+            removes,
+            order,
+        });
     }
 
     fn now(&self) -> DateTime<Utc> {
@@ -208,7 +262,11 @@ impl Aggregator {
     }
 
     pub fn uids_of_source(&self, source_id: &str) -> Vec<String> {
-        self.table.iter().filter(|(_, e)| e.input.source_id == source_id).map(|(u, _)| u.clone()).collect()
+        self.table
+            .iter()
+            .filter(|(_, e)| e.input.source_id == source_id)
+            .map(|(u, _)| u.clone())
+            .collect()
     }
 
     /// Sends only a single resolver-produced project key from stable local sessions to the
@@ -329,10 +387,20 @@ impl Aggregator {
             set.remove(&uid);
         }
         for k in &keys {
-            self.by_project.entry(k.clone()).or_default().insert(uid.clone());
+            self.by_project
+                .entry(k.clone())
+                .or_default()
+                .insert(uid.clone());
         }
         let parent = input.parent_uid();
-        self.table.insert(uid.clone(), Entry { input, fp, status: Self::placeholder_status() });
+        self.table.insert(
+            uid.clone(),
+            Entry {
+                input,
+                fp,
+                status: Self::placeholder_status(),
+            },
+        );
         let mut related: BTreeSet<String> = BTreeSet::new();
         related.insert(uid.clone());
         related.extend(parent);
@@ -344,7 +412,9 @@ impl Aggregator {
     }
 
     pub fn remove(&mut self, uid: &str) -> bool {
-        let Some(e) = self.table.remove(uid) else { return false };
+        let Some(e) = self.table.remove(uid) else {
+            return false;
+        };
         let dirty: BTreeSet<String> = project_keys(&e.input).into_iter().collect();
         for set in self.by_project.values_mut() {
             set.remove(uid);
@@ -362,7 +432,9 @@ impl Aggregator {
         let now = self.clock.now();
         let due = match self.last_reeval {
             None => true,
-            Some(last) => now.duration_since(last).map_or(true, |d| d >= Duration::from_secs(REEVAL_SECS)),
+            Some(last) => now
+                .duration_since(last)
+                .map_or(true, |d| d >= Duration::from_secs(REEVAL_SECS)),
         };
         if due {
             self.reeval();
@@ -374,13 +446,22 @@ impl Aggregator {
     pub fn reeval(&mut self) {
         let now = self.now();
         self.last_reeval = Some(self.clock.now());
-        let updates: Vec<(String, Status)> = self.table.keys().map(|u| (u.clone(), self.full_status(u, now))).collect();
+        let updates: Vec<(String, Status)> = self
+            .table
+            .keys()
+            .map(|u| (u.clone(), self.full_status(u, now)))
+            .collect();
         for (u, st) in updates {
             if let Some(e) = self.table.get_mut(&u) {
                 e.status = st;
             }
         }
-        let keys: BTreeSet<String> = self.by_project.keys().cloned().chain(self.rows.keys().cloned()).collect();
+        let keys: BTreeSet<String> = self
+            .by_project
+            .keys()
+            .cloned()
+            .chain(self.rows.keys().cloned())
+            .collect();
         for k in keys {
             self.recompute_project(&k);
         }
@@ -407,16 +488,32 @@ impl Aggregator {
     pub fn list_projects(&self) -> Vec<ProjectActivity> {
         let mut v: Vec<ProjectActivity> = self.rows.values().map(sanitize_row).collect();
         v.sort_by(|a, b| {
-            let ta = a.last_updated_at.as_deref().and_then(|t| DateTime::parse_from_rfc3339(t).ok());
-            let tb = b.last_updated_at.as_deref().and_then(|t| DateTime::parse_from_rfc3339(t).ok());
-            tb.cmp(&ta).then_with(|| a.name.cmp(&b.name)).then_with(|| a.key.cmp(&b.key))
+            let ta = a
+                .last_updated_at
+                .as_deref()
+                .and_then(|t| DateTime::parse_from_rfc3339(t).ok());
+            let tb = b
+                .last_updated_at
+                .as_deref()
+                .and_then(|t| DateTime::parse_from_rfc3339(t).ok());
+            tb.cmp(&ta)
+                .then_with(|| a.name.cmp(&b.name))
+                .then_with(|| a.key.cmp(&b.key))
         });
         v
     }
 
     pub fn project_detail(&self, key: &str) -> Option<Detail> {
-        let project = sanitize_row(self.rows.get(key).or_else(|| self.rows.values().find(|r| san(&r.key) == key))?);
-        let sessions = project.session_uids.iter().filter_map(|u| self.session(u)).collect();
+        let project = sanitize_row(
+            self.rows
+                .get(key)
+                .or_else(|| self.rows.values().find(|r| san(&r.key) == key))?,
+        );
+        let sessions = project
+            .session_uids
+            .iter()
+            .filter_map(|u| self.session(u))
+            .collect();
         Some(Detail { project, sessions })
     }
 
@@ -429,7 +526,8 @@ impl Aggregator {
         let e = self.table.get(uid)?;
         let s = &e.input.state;
         let last = e.input.last_activity();
-        let partial = s.truncated_scan || s.degraded || s.diagnostics.contains_key("unknown_thread_source");
+        let partial =
+            s.truncated_scan || s.degraded || s.diagnostics.contains_key("unknown_thread_source");
         Some(UnifiedSession {
             session_uid: uid.to_string(),
             native_id: s.native_id.clone(),
@@ -437,7 +535,11 @@ impl Aggregator {
             source_id: e.input.source_id.clone(),
             origin: e.input.origin.clone(),
             last_activity_at: last.map(|d| d.to_rfc3339()),
-            last_activity_source: if s.last_event_at.is_some() { TimeSource::Event } else { TimeSource::FileMtime },
+            last_activity_source: if s.last_event_at.is_some() {
+                TimeSource::Event
+            } else {
+                TimeSource::FileMtime
+            },
             projects: e.input.projects.clone(),
             status: v5::Status {
                 value: e.status.value,
@@ -467,18 +569,40 @@ impl Aggregator {
                 kind: s.kind,
             },
             health: Health {
-                completeness: if partial { Completeness::Partial } else { Completeness::Complete },
-                diagnostics: s.diagnostics.iter().map(|(code, count)| Diagnostic { code: code.clone(), count: *count }).collect(),
+                completeness: if partial {
+                    Completeness::Partial
+                } else {
+                    Completeness::Complete
+                },
+                diagnostics: s
+                    .diagnostics
+                    .iter()
+                    .map(|(code, count)| Diagnostic {
+                        code: code.clone(),
+                        count: *count,
+                    })
+                    .collect(),
             },
         })
     }
 
     fn placeholder_status() -> Status {
-        Status { value: StatusValue::Unknown, reason: String::new(), confidence: Confidence::Low, stale: false, auto_review: false, since: None }
+        Status {
+            value: StatusValue::Unknown,
+            reason: String::new(),
+            confidence: Confidence::Low,
+            stale: false,
+            auto_review: false,
+            since: None,
+        }
     }
 
     fn children_of(&self, uid: &str) -> Vec<String> {
-        self.table.iter().filter(|(_, e)| e.input.parent_uid().as_deref() == Some(uid)).map(|(u, _)| u.clone()).collect()
+        self.table
+            .iter()
+            .filter(|(_, e)| e.input.parent_uid().as_deref() == Some(uid))
+            .map(|(u, _)| u.clone())
+            .collect()
     }
 
     /// Evaluates one session and applies the parent-ended rule (no auto-review flag).
@@ -487,13 +611,20 @@ impl Aggregator {
         if st.value != StatusValue::Running {
             return st;
         }
-        let Some(parent) = e.input.parent_uid().and_then(|p| self.table.get(&p)) else { return st };
+        let Some(parent) = e.input.parent_uid().and_then(|p| self.table.get(&p)) else {
+            return st;
+        };
         let pst = parent.input.state.evaluate(now, parent.input.file_mtime);
         if !matches!(pst.value, StatusValue::WaitingInput | StatusValue::Idle) {
             return st;
         }
-        let Some(parent_end) = parse_ts(&pst.since) else { return st };
-        if e.input.last_activity().is_some_and(|l| l.fixed_offset() < parent_end) {
+        let Some(parent_end) = parse_ts(&pst.since) else {
+            return st;
+        };
+        if e.input
+            .last_activity()
+            .is_some_and(|l| l.fixed_offset() < parent_end)
+        {
             st.value = StatusValue::Idle;
             st.confidence = Confidence::Low;
             st.stale = false;
@@ -520,8 +651,11 @@ impl Aggregator {
 
     fn refresh_related(&mut self, related: BTreeSet<String>, mut dirty: BTreeSet<String>) {
         let now = self.now();
-        let updates: Vec<(String, Status)> =
-            related.iter().filter(|u| self.table.contains_key(*u)).map(|u| (u.clone(), self.full_status(u, now))).collect();
+        let updates: Vec<(String, Status)> = related
+            .iter()
+            .filter(|u| self.table.contains_key(*u))
+            .map(|u| (u.clone(), self.full_status(u, now)))
+            .collect();
         for (u, st) in updates {
             if let Some(e) = self.table.get_mut(&u) {
                 dirty.extend(project_keys(&e.input));
@@ -544,22 +678,40 @@ impl Aggregator {
             self.rows.remove(key);
             return;
         };
-        let name = first.input.projects.iter().find(|p| p.key == key).map_or_else(|| key.to_string(), |p| p.name.clone());
+        let name = first
+            .input
+            .projects
+            .iter()
+            .find(|p| p.key == key)
+            .map_or_else(|| key.to_string(), |p| p.name.clone());
         let origin = first.input.origin.clone();
         let mut last: Option<(DateTime<Utc>, TimeSource)> = None;
         for m in &members {
             if let Some(t) = m.input.last_activity() {
                 if last.is_none_or(|(l, _)| t > l) {
-                    let src = if m.input.state.last_event_at.is_some() { TimeSource::Event } else { TimeSource::FileMtime };
+                    let src = if m.input.state.last_event_at.is_some() {
+                        TimeSource::Event
+                    } else {
+                        TimeSource::FileMtime
+                    };
                     last = Some((t, src));
                 }
             }
         }
         let (mut updating, conf) = aggregate_updating(members.iter().map(|m| &m.status));
-        let agents: Vec<Agent> =
-            Agent::ALL.into_iter().filter(|a| members.iter().any(|m| m.input.agent == *a)).collect();
-        let mut ordered: Vec<(String, Option<DateTime<Utc>>)> =
-            self.by_project[key].iter().map(|u| (u.clone(), self.table.get(u).and_then(|e| e.input.last_activity()))).collect();
+        let agents: Vec<Agent> = Agent::ALL
+            .into_iter()
+            .filter(|a| members.iter().any(|m| m.input.agent == *a))
+            .collect();
+        let mut ordered: Vec<(String, Option<DateTime<Utc>>)> = self.by_project[key]
+            .iter()
+            .map(|u| {
+                (
+                    u.clone(),
+                    self.table.get(u).and_then(|e| e.input.last_activity()),
+                )
+            })
+            .collect();
         ordered.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
         let origin_available = match (&origin.kind, &origin.distro) {
             (OriginKind::Wsl, Some(d)) => !self.unavailable_distros.contains(d),
@@ -568,9 +720,20 @@ impl Aggregator {
         // A stopped distro shows its last state; nothing there is being updated (section 6).
         updating &= origin_available;
         // Old rows are hidden but stay members, so a new event brings them back.
-        let repo = members.iter().any(|m| m.input.projects.iter().any(|p| p.key == key && p.attribution == Attribution::GitRoot));
-        let hide_secs = if repo { HIDE_REPO_SECS } else { HIDE_NON_REPO_SECS };
-        if !updating && last.is_some_and(|(t, _)| (self.now() - t).num_seconds() >= hide_secs as i64) {
+        let repo = members.iter().any(|m| {
+            m.input
+                .projects
+                .iter()
+                .any(|p| p.key == key && p.attribution == Attribution::GitRoot)
+        });
+        let hide_secs = if repo {
+            HIDE_REPO_SECS
+        } else {
+            HIDE_NON_REPO_SECS
+        };
+        if !updating
+            && last.is_some_and(|(t, _)| (self.now() - t).num_seconds() >= hide_secs as i64)
+        {
             self.rows.remove(key);
             return;
         }

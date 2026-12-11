@@ -9,7 +9,7 @@ related: [docs/spec/architecture-v5.md, docs/spec/implementation-v5.md]
 
 Agent Session Lens が収集済みの各エージェント・セッションから、後続作業で再利用できる**根拠付き知見**をプロジェクト単位で保存し、同一プロジェクトで新しい作業が始まった時に候補を自動提供する。知見は「検証済みの事実、操作上の注意、設計判断、その訂正又は失効」であり、本文ログの検索インデックスではない。
 
-対象クライアントは、現在 Lens が取り込む Windows/WSL の Claude Code、Codex CLI、AGY とする。`claude-app-remote` はローカル会話本文を持たないため抽出せず、開始通知だけを扱う。未対応形式は保存せず診断する。
+知見の収集対象は、Lens が取り込む Windows/WSL の Claude Code、Codex、AGY とする。`claude-app-remote` はローカル会話本文を持たないため抽出せず、開始通知だけを扱う。未対応形式は保存せず診断する。エージェントへの配信は §5 の起動フックを有効にしたローカルセッションを対象とする。
 
 ## 2. 用語、識別子、既定値
 
@@ -111,6 +111,14 @@ Coordinator は source adapter（Claude/Codex/AGY）、extractor、redactor、`K
 
 `KnowledgeContext` は sessionUid の現在の projectKey に限定し、`items`（最大 AUTO_PROVIDE_LIMIT）、`projectKey`、`suppressed` を返す。自動提供は `suppressed` が無い場合だけ、セッションの最初の user message 後一度だけ UI の非モーダル「過去の知見」領域に表示する。
 
+### エージェント起動時の連携
+
+`lens-knowledge install <codex|claude|agy> <project-root>` は、各クライアントのプロジェクト設定に `SessionStart` フックを追記する。`uninstall` は同じヘルパーが登録したフックを削除する。配信は既定で無効であり、ユーザーデータディレクトリの `knowledge-delivery.json` の `enabledProjects` に該当する絶対パスがある場合に限る。ヘルパーは起動ごとにこの設定を読み、設定を読み込めない場合は知見ストアを開かず空の応答を返す。設定手順とクライアントごとの信頼操作は [README.ja.md](../../README.ja.md#新規セッションで過去の知見を使う) を参照。
+
+フックはイベントの作業ディレクトリを実ファイルシステムで解決し、登録時の正規化済みプロジェクトルートと `ProjectResolver` のキーの両方を照合する。登録済みの Git 作業ツリーのサブディレクトリでは同じルートを使う。別のクローン、別の worktree、入れ子の Git リポジトリでは応答を空にする。Antigravity ではワークスペースが1件で、そのプロジェクトも一致する場合に限る。
+
+フックは起動ごとにコミット済みスナップショットを読み、失効ルールをメモリ上で適用して、同じ projectKey の active な正本を既存の `KnowledgeService::context` で選ぶ。最大5件の claim を歴史的な参考情報として渡す。ストアが欠損・不正・アクセス不可の場合は空の応答を返す。フックの読み取りではストアの保存や隔離を行わない。Codex と Claude Code は `additionalContext`、Antigravity は `injectSteps` を使う。
+
 `correct_knowledge` の replacementClaim は sanitize 後に空でなく、evidence 1〜3 件すべてが同じ projectKey の既知 sessionUid に属し、各 excerpt が EVIDENCE_MAX_CHARS 以下でなければならない。新 claim の重複規則は §4.3 を適用する。成功時は旧 record と後継 record の両方を原子的に保存する。
 
 ## 6. 数値境界、往復復元、検算
@@ -184,8 +192,8 @@ K1〜K8 は同時に返さない。優先順位は K5/K6（Store 不可）→入
 | 秘密防止 | Rust 側 redaction を抽出前・永続化前・IPC 前の三段で実施し、検出時は捨てる | 未知の秘密形式を完全には保証できないため、ローカル ACL と `correct_knowledge` による訂正が必要。 |
 | 根拠必須 | evidence 1〜3 件、hash、出所、時刻を要求 | 根拠の無いが有用な経験則は自動記録しない。 |
 | 訂正優先 | retraction + successor の追記型 revision | ストアは肥大化するが、古い誤りを無言で上書きしない。 |
-| ローカルのみ | Windows current-user ACL、ネットワーク送信なし | 複数端末・複数ユーザーで知見を共有できない。 |
-| 表示のみ再提供 | agent prompt へ注入せず UI に候補表示 | 自動化効果は限定されるが、古い知見がエージェント判断を拘束しない。 |
+| ローカル保存 | Windows のユーザーデータディレクトリ。ヘルパーはファイルをローカルで読む | フックを有効にした場合、配信した claim はクライアントのモデル入力に含まれる。 |
+| 再提供 | UI に候補表示。プロジェクト別の有効化で新規セッションにも claim を提供 | 過去の観察として提示し、根拠抜粋、セッション識別子、他プロジェクトの知見は渡さない。 |
 
 ## 9. 受入れシナリオ
 
@@ -200,12 +208,13 @@ K1〜K8 は同時に返さない。優先順位は K5/K6（Store 不可）→入
 | A7 書込み失敗 | rename 又は ACL 失敗を注入 | `knowledge_save_failed` / `knowledge_store_unavailable` | 既存ストアの bytes とメモリ record が不変、通常監視は継続 |
 | A8 境界値 | limit omitted/1/50/51、evidence 240/241 chars、静止 14/15 秒 | §6 の各結果 | 成功値と error code が表と完全一致 |
 | A9 remote/partial | claude-app-remote、partial Codex fork | suppressed=`no_active_knowledge` 又は `source_partial` | 知見を保存せず既存 project/session 表示は残る |
-| A10 自動提供 | active 6 件の project の新しい session | 5 items, truncated=true を一度だけ表示 | エージェント入力・元ログ・別 project の IPC payload に書込みがない |
+| A10 UI 自動表示 | active 6 件の project の新しい session | 5 items, truncated=true を一度だけ表示 | 元ログと別 project の IPC payload に書込みがない |
 | A11 knowledge_store_corrupt | `knowledge-v1.json` に不正 JSON、及び version=2 と不正 locator の各 fixture を個別に置いて再起動する | `get_project_knowledge` と `get_session_knowledge_context` はともに `knowledge_store_unavailable` | 各 fixture で record は 0、保存 API は動かず、元 bytes は変更されず、`.bad` 退避が成功した時だけ同一 bytes の退避物が 1 個ある |
 | A12 correction_conflict | active X を作成後、(a) X を retracted にして同じ correction を送る、(b) 別 project の sessionUid を evidence に含めて active X を訂正する | 両方 `invalid_argument` | 各 case の前後で store bytes、全 record の revision、X の state、後継件数が完全一致し、canonical query に変更がない |
+| A13 起動フック | フック登録後に知見を訂正し、ユーザー設定を変更しながら新規セッションを開始 | 許可された同一プロジェクトに有効な新しい claim を渡し、未指定・設定不正・別フォルダでは空の応答を返す | クライアントごとの起動イベントと出力、失効・訂正の除外、設定の維持を試験する |
 
 実装時は、Store の原子保存・schema migration・redaction・dedup/correction/expiry を `lens-core` の単体テストで、Tauri command の schema/error を IPC テストで、3 client と WSL の fixture を ingest integration test で検証する。A6/A7/A8/A11/A12 と §6.1 は必須の回帰テストとする。
 
 ## 10. 非対象
 
-- 元ログへの書込み、クラウド同期、別 OS ユーザー又は別端末との共有、会話本文・秘密値の恒久保存、プロジェクト間の自動提供、エージェント入力への注入、自動実行、他クライアントへの書込み。
+- 元ログへの書込み、クラウド同期、別 OS ユーザー又は別端末との共有、会話本文・秘密値の恒久保存、プロジェクト間の自動提供、知見に記載された操作の自動実行。

@@ -56,7 +56,10 @@ fn verified_candidate(
 pub fn strip_auto_tags(text: &str) -> Option<String> {
     let mut s = text.trim_start();
     while s.starts_with('<') {
-        let name: String = s[1..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect();
+        let name: String = s[1..]
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+            .collect();
         if name.is_empty() {
             break;
         }
@@ -98,20 +101,38 @@ pub fn record_session_id(v: &Value) -> Option<&str> {
     str_at(v, &["sessionId"])
 }
 
-pub(crate) fn session_identity(v: &Value, path_agent: Option<&str>) -> Option<(String, SessionKind, Option<String>)> {
+pub(crate) fn session_identity(
+    v: &Value,
+    path_agent: Option<&str>,
+) -> Option<(String, SessionKind, Option<String>)> {
     let sid = str_at(v, &["sessionId"])?;
     if let Some(aid) = path_agent {
-        return Some((format!("{sid}{AGENT_PREFIX}{aid}"), SessionKind::Subagent, Some(sid.to_string())));
+        return Some((
+            format!("{sid}{AGENT_PREFIX}{aid}"),
+            SessionKind::Subagent,
+            Some(sid.to_string()),
+        ));
     }
-    let sidechain = v.get("isSidechain").and_then(Value::as_bool).unwrap_or(false);
+    let sidechain = v
+        .get("isSidechain")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
     match (sidechain, str_at(v, &["agentId"])) {
-        (true, Some(aid)) => Some((format!("{sid}{AGENT_PREFIX}{aid}"), SessionKind::Subagent, Some(sid.to_string()))),
+        (true, Some(aid)) => Some((
+            format!("{sid}{AGENT_PREFIX}{aid}"),
+            SessionKind::Subagent,
+            Some(sid.to_string()),
+        )),
         _ => Some((sid.to_string(), SessionKind::TopLevel, None)),
     }
 }
 
 /// Applies one decoded record. Returns the native id of the session it touched.
-pub fn apply(sessions: &mut BTreeMap<String, SessionState>, v: &Value, path_agent: Option<&str>) -> Option<String> {
+pub fn apply(
+    sessions: &mut BTreeMap<String, SessionState>,
+    v: &Value,
+    path_agent: Option<&str>,
+) -> Option<String> {
     let ty = str_at(v, &["type"])?;
     if !wants_type(ty) {
         return None;
@@ -156,7 +177,10 @@ pub fn apply(sessions: &mut BTreeMap<String, SessionState>, v: &Value, path_agen
 
 /// Record types the engine must fully parse (everything else is skipped after the `type` probe).
 pub fn wants_type(ty: &str) -> bool {
-    matches!(ty, "user" | "assistant" | "system" | "custom-title" | "ai-title")
+    matches!(
+        ty,
+        "user" | "assistant" | "system" | "custom-title" | "ai-title"
+    )
 }
 
 fn is_meta(v: &Value) -> bool {
@@ -165,14 +189,17 @@ fn is_meta(v: &Value) -> bool {
 
 /// Title order: custom-title (3) > ai-title (2) > first human message (rank 0, set by `human_message`).
 fn set_title(s: &mut SessionState, title: Option<&str>, rank: u8) {
-    let Some(t) = title.map(str::trim).filter(|t| !t.is_empty()) else { return };
+    let Some(t) = title.map(str::trim).filter(|t| !t.is_empty()) else {
+        return;
+    };
     if s.title_rank <= rank {
         s.title = Some(crate::redact::shape(t, crate::redact::MAX_MESSAGE_CHARS));
         s.title_rank = rank;
     }
 }
 
-fn apply_user(s: &mut SessionState, v: &Value, ts: Option<chrono::DateTime<chrono::Utc>>) {    let content = &v["message"]["content"];
+fn apply_user(s: &mut SessionState, v: &Value, ts: Option<chrono::DateTime<chrono::Utc>>) {
+    let content = &v["message"]["content"];
     let mut texts: Vec<&str> = Vec::new();
     // tool_result payload text: checked for the interruption marker only, never human text.
     let mut result_texts: Vec<&str> = Vec::new();
@@ -188,7 +215,12 @@ fn apply_user(s: &mut SessionState, v: &Value, ts: Option<chrono::DateTime<chron
                         match &b["content"] {
                             Value::String(t) => result_texts.push(t),
                             Value::Array(inner) => {
-                                result_texts.extend(inner.iter().filter(|x| str_at(x, &["type"]) == Some("text")).filter_map(|x| str_at(x, &["text"])));
+                                result_texts.extend(
+                                    inner
+                                        .iter()
+                                        .filter(|x| str_at(x, &["type"]) == Some("text"))
+                                        .filter_map(|x| str_at(x, &["text"])),
+                                );
                             }
                             _ => {}
                         }
@@ -207,7 +239,10 @@ fn apply_user(s: &mut SessionState, v: &Value, ts: Option<chrono::DateTime<chron
         }
         _ => s.diag("unknown_user_content"),
     }
-    if result_texts.iter().any(|t| t.trim_start().starts_with("[Request interrupted by user")) {
+    if result_texts
+        .iter()
+        .any(|t| t.trim_start().starts_with("[Request interrupted by user"))
+    {
         s.end_turn(TurnEnd::Aborted, ts, "interrupted by user");
         return;
     }
@@ -259,10 +294,19 @@ mod tests {
 
     #[test]
     fn strips_leading_auto_tags() {
-        assert_eq!(strip_auto_tags("<ide_opened_file>x</ide_opened_file>\n do it").as_deref(), Some("do it"));
-        assert_eq!(strip_auto_tags("<system-reminder>a</system-reminder>"), None);
+        assert_eq!(
+            strip_auto_tags("<ide_opened_file>x</ide_opened_file>\n do it").as_deref(),
+            Some("do it")
+        );
+        assert_eq!(
+            strip_auto_tags("<system-reminder>a</system-reminder>"),
+            None
+        );
         assert_eq!(strip_auto_tags("<local-command-caveat>unterminated"), None);
-        assert_eq!(strip_auto_tags("plain <b>text</b>").as_deref(), Some("plain <b>text</b>"));
+        assert_eq!(
+            strip_auto_tags("plain <b>text</b>").as_deref(),
+            Some("plain <b>text</b>")
+        );
     }
 
     #[test]

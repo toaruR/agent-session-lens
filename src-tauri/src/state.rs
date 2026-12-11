@@ -40,11 +40,5 @@ pub fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 pub fn settings_dir() -> PathBuf {
-    let base = std::env::var_os("APPDATA")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").filter(|v| !v.is_empty()).map(|h| PathBuf::from(h).join(".config")))
-        .unwrap_or_default();
-    base.join("agent-session-lens")
+    lens_core::settings::user_data_dir().unwrap_or_else(|| PathBuf::from("agent-session-lens"))
 }
-

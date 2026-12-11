@@ -11,6 +11,7 @@
   "A10": ["knowledge_service::query_normalizes_and_context_caps_active_records", "knowledgeContext::loads_once_after_first_user_message"],
   "A11": ["knowledge_store::corrupt_inputs_disable_without_mutation", "knowledge_store::successful_quarantine_keeps_single_identical_bad_copy"],
   "A12": ["knowledge_ipc::correction_requires_same_project_known_evidence_and_conflict_preserves_store"],
+  "A13": ["knowledge_hook::installed_hooks_read_latest_active_knowledge_only_for_the_bound_project", "knowledge_hook::setup_preserves_existing_client_settings_and_is_idempotent"],
   "K1": ["knowledge_ingest::only_resolved_project_key_is_forwarded"],
   "K2": ["knowledge_extract::partial_source_does_not_advance_watermark", "knowledge_ingest::partial_fork_preserves_existing_monitoring"],
   "K3": ["knowledge_extract::redaction_drops_unsafe_excerpt_at_each_boundary"],

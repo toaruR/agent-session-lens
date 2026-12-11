@@ -177,7 +177,10 @@ impl AgyFile {
         let path_str = path.to_string_lossy().replace('\\', "/");
         // Strictly read-only connection without immutable=1 (so WAL uncheckpointed steps are visible)
         let uri = format!("file:{path_str}?mode=ro");
-        let conn = Connection::open_with_flags(&uri, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI)?;
+        let conn = Connection::open_with_flags(
+            &uri,
+            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI,
+        )?;
         conn.execute_batch("PRAGMA query_only = ON; PRAGMA busy_timeout = 1000;")?;
 
         // Fallback native ID from file stem
@@ -246,9 +249,9 @@ impl AgyFile {
             };
 
             // Timestamp from metadata Field 1
-            let ts = metadata.as_deref().and_then(|m| {
-                get_len_delim_field(m, 1).and_then(decode_timestamp)
-            });
+            let ts = metadata
+                .as_deref()
+                .and_then(|m| get_len_delim_field(m, 1).and_then(decode_timestamp));
             s.touch(ts);
 
             let payload_bytes = payload.as_deref().unwrap_or_default();
@@ -267,13 +270,16 @@ impl AgyFile {
                     if let Some(f20) = get_len_delim_field(payload_bytes, 20) {
                         // Check if it initiates a tool call (Field 7)
                         if let Some(f7) = get_len_delim_field(f20, 7) {
-                            let call_id = get_string_field(f7, 1).unwrap_or_else(|| format!("call_{idx}"));
-                            let name = get_string_field(f7, 2).unwrap_or_else(|| "tool".to_string());
+                            let call_id =
+                                get_string_field(f7, 1).unwrap_or_else(|| format!("call_{idx}"));
+                            let name =
+                                get_string_field(f7, 2).unwrap_or_else(|| "tool".to_string());
                             let input = get_string_field(f7, 3).unwrap_or_default();
                             s.tool_start(call_id, &name, &input, ts);
                         }
                         // Check text response (Field 1 or Field 8)
-                        let text_opt = get_string_field(f20, 1).or_else(|| get_string_field(f20, 8));
+                        let text_opt =
+                            get_string_field(f20, 1).or_else(|| get_string_field(f20, 8));
                         if let Some(text) = text_opt {
                             if !text.is_empty() {
                                 s.assistant_text(&text);

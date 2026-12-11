@@ -47,6 +47,10 @@ cargo test --workspace
 - Format: `{"version":1, "helperPath"?, "disabledDistros"?, "sourceRoots"?}`. If corrupted, the application starts with default values and backs up the invalid file to `settings.json.bad`.
 - Typically modified via the UI. Manual modifications may require restarting the application to take effect.
 
+## Project Knowledge at Session Start
+
+On Windows, saved knowledge is available to new local sessions in Codex desktop or CLI, Claude Code, and Antigravity clients with workspace hook support. Delivery is off by default. Register the client hook and add the project root to `enabledProjects` in `%APPDATA%\agent-session-lens\knowledge-delivery.json`. See the [setup and client notes](README.ja.md#新規セッションで過去の知見を使う).
+
 ## WSL Helper
 
 Logs inside WSL distributions are streamed as normalized NDJSON by the Linux-side `lens-wsl-helper` (default `/usr/local/bin/lens-wsl-helper`, configurable via `helperPath` in `settings.json`). The host launches and monitors it via `wsl.exe`.

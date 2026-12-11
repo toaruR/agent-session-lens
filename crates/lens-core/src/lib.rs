@@ -24,8 +24,8 @@ pub mod reader;
 pub mod redact;
 pub mod runtime;
 pub mod session;
-pub mod supervisor;
 pub mod settings;
+pub mod supervisor;
 pub mod tokens;
 mod util;
 

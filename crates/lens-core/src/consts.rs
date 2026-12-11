@@ -84,7 +84,10 @@ mod tests {
 
     #[test]
     fn section2_strings_match_design() {
-        assert_eq!(R4_WORDS, ["TOKEN", "SECRET", "PASSWORD", "API_?KEY", "CSRF"]);
+        assert_eq!(
+            R4_WORDS,
+            ["TOKEN", "SECRET", "PASSWORD", "API_?KEY", "CSRF"]
+        );
         assert_eq!(HELPER_PATH, "/usr/local/bin/lens-wsl-helper");
         assert!(SETTINGS_PATH.ends_with(r"agent-session-lens\settings.json"));
     }

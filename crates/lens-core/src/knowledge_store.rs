@@ -109,6 +109,12 @@ impl Default for KnowledgeSnapshot {
 }
 
 impl KnowledgeSnapshot {
+    fn decode(bytes: &[u8]) -> Option<Self> {
+        let mut snapshot: Self = serde_json::from_slice(bytes).ok()?;
+        snapshot.validate().ok()?;
+        Some(snapshot)
+    }
+
     fn validate(&mut self) -> Result<(), ()> {
         if self.version != KNOWLEDGE_SCHEMA_VERSION {
             return Err(());
@@ -149,17 +155,28 @@ impl<F: KnowledgeFs> KnowledgeStore<F> {
         };
         match store.fs.read(&path) {
             Ok(None) => {}
-            Ok(Some(bytes)) => match std::str::from_utf8(&bytes)
-                .ok()
-                .and_then(|text| serde_json::from_str::<KnowledgeSnapshot>(text).ok())
-                .and_then(|mut snapshot| snapshot.validate().ok().map(|()| snapshot))
-            {
+            Ok(Some(bytes)) => match KnowledgeSnapshot::decode(&bytes) {
                 Some(snapshot) => store.snapshot = snapshot,
                 None => store.disable_corrupt(),
             },
             Err(_) => store.disable_corrupt(),
         }
         store
+    }
+
+    /// Reads the last committed snapshot without quarantining the file or saving lifecycle changes.
+    pub fn load_read_only(fs: F, dir: PathBuf, clock: Arc<dyn Clock>) -> Option<Self> {
+        let snapshot = KnowledgeSnapshot::decode(&fs.read(&dir.join(KNOWLEDGE_FILE)).ok()??)?;
+        let mut store = Self {
+            fs,
+            dir,
+            clock,
+            snapshot,
+            disabled: false,
+            diagnostics: Vec::new(),
+        };
+        store.apply_lifecycle();
+        Some(store)
     }
 
     pub fn path(&self) -> PathBuf {

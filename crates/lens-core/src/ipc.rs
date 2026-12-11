@@ -68,7 +68,10 @@ impl IpcRead for AggregatorView<'_> {
 }
 
 fn err(code: IpcErrorCode, message: &str) -> IpcError {
-    IpcError { code, message: message.to_string() }
+    IpcError {
+        code,
+        message: message.to_string(),
+    }
 }
 
 /// `not_ready` while the first scan runs (or before start); otherwise rows ordered by lastUpdatedAt desc.
@@ -127,14 +130,20 @@ pub fn set_distro_enabled<F: SettingsFs>(
     enabled: bool,
 ) -> Result<(), IpcError> {
     if distro.is_empty() {
-        return Err(err(IpcErrorCode::InvalidArgument, "distro must not be empty"));
+        return Err(err(
+            IpcErrorCode::InvalidArgument,
+            "distro must not be empty",
+        ));
     }
     if !known_distros.iter().any(|d| d == distro) {
         return Err(err(IpcErrorCode::DistroNotFound, "distro not found"));
     }
-    store
-        .set_distro_enabled(distro, enabled)
-        .map_err(|_| err(IpcErrorCode::SettingsSaveFailed, "settings could not be saved"))
+    store.set_distro_enabled(distro, enabled).map_err(|_| {
+        err(
+            IpcErrorCode::SettingsSaveFailed,
+            "settings could not be saved",
+        )
+    })
 }
 
 fn is_drive_absolute(p: &str) -> bool {
@@ -143,9 +152,18 @@ fn is_drive_absolute(p: &str) -> bool {
 }
 
 fn source_origin(source_id: &str) -> Origin {
-    match source_id.strip_prefix("wsl:").and_then(|r| r.rsplit_once(':')) {
-        Some((distro, _)) => Origin { kind: OriginKind::Wsl, distro: Some(distro.to_string()) },
-        None => Origin { kind: OriginKind::Windows, distro: None },
+    match source_id
+        .strip_prefix("wsl:")
+        .and_then(|r| r.rsplit_once(':'))
+    {
+        Some((distro, _)) => Origin {
+            kind: OriginKind::Wsl,
+            distro: Some(distro.to_string()),
+        },
+        None => Origin {
+            kind: OriginKind::Windows,
+            distro: None,
+        },
     }
 }
 
@@ -160,7 +178,10 @@ pub fn set_source_root<F: SettingsFs>(
     path: Option<&str>,
 ) -> Result<(), IpcError> {
     if source_id.is_empty() {
-        return Err(err(IpcErrorCode::InvalidArgument, "sourceId must not be empty"));
+        return Err(err(
+            IpcErrorCode::InvalidArgument,
+            "sourceId must not be empty",
+        ));
     }
     if !known_sources.iter().any(|s| s == source_id) {
         return Err(err(IpcErrorCode::SourceNotFound, "source not found"));
@@ -175,9 +196,12 @@ pub fn set_source_root<F: SettingsFs>(
             return Err(err(IpcErrorCode::PathInvalid, "path is not valid"));
         }
     }
-    store
-        .set_source_root(source_id, path)
-        .map_err(|_| err(IpcErrorCode::SettingsSaveFailed, "settings could not be saved"))
+    store.set_source_root(source_id, path).map_err(|_| {
+        err(
+            IpcErrorCode::SettingsSaveFailed,
+            "settings could not be saved",
+        )
+    })
 }
 
 // ---- project knowledge (T006; intentionally independent from Tauri registration) ----
@@ -443,7 +467,11 @@ pub fn correct_knowledge<F: KnowledgeFs>(
 
 fn sanitize_session(mut s: UnifiedSession) -> UnifiedSession {
     let t = &mut s.current_task;
-    for f in [&mut t.title, &mut t.last_user_message, &mut t.last_assistant_message] {
+    for f in [
+        &mut t.title,
+        &mut t.last_user_message,
+        &mut t.last_assistant_message,
+    ] {
         if let Some(v) = f.as_mut() {
             *v = sanitize(v, Field::Text);
         }
@@ -461,13 +489,23 @@ pub fn sanitize_detail(mut d: Detail) -> Detail {
 }
 
 /// `projects_changed` event.
-pub fn ev_projects_changed(upserts: Vec<ProjectActivity>, removes: Vec<String>, order: Vec<String>) -> Ev {
-    Ev::ProjectsChanged { upserts, removes, order }
+pub fn ev_projects_changed(
+    upserts: Vec<ProjectActivity>,
+    removes: Vec<String>,
+    order: Vec<String>,
+) -> Ev {
+    Ev::ProjectsChanged {
+        upserts,
+        removes,
+        order,
+    }
 }
 
 /// `project_detail_changed` event.
 pub fn ev_project_detail_changed(key: &str) -> Ev {
-    Ev::ProjectDetailChanged { key: key.to_string() }
+    Ev::ProjectDetailChanged {
+        key: key.to_string(),
+    }
 }
 
 /// `health_changed` event.

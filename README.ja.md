@@ -47,6 +47,46 @@ cargo test --workspace
 - 形式: `{"version":1, "helperPath"?, "disabledDistros"?, "sourceRoots"?}`。壊れている場合は既定値で起動し、元ファイルを `settings.json.bad` に退避します。
 - 通常は UI から変更します。手動編集は反映にアプリ再起動が必要な場合があります。
 
+## 新規セッションで過去の知見を使う
+
+Windows で、明示的に許可したプロジェクトの新規セッションに保存済みの知見を最大5件渡せます。配信は既定でオフです。フックは起動時に `%APPDATA%\agent-session-lens\knowledge-v1.json` を読みます。知見が更新されても再設定は不要で、参照時に Lens を起動しておく必要もありません。
+
+Lens のソースを取得したフォルダから、初回にヘルパーをインストールします。インストール先の Cargo の `bin` を PATH に追加してから、対象プロジェクトのルートで利用するクライアントの行を実行します。
+
+```powershell
+# Lens のソースのルートで実行
+cargo install --path crates/lens-core --bin lens-knowledge --locked
+
+# 対象プロジェクトのルートで、利用するクライアントを設定
+lens-knowledge install codex .
+lens-knowledge install claude .
+lens-knowledge install agy .
+```
+
+`%APPDATA%\agent-session-lens\knowledge-delivery.json` を UTF-8 で作成し、許可するプロジェクトルートの絶対パスを指定します。
+
+```json
+{
+  "enabledProjects": ["D:/work/my-project"]
+}
+```
+
+設定ファイルがない場合、JSON が不正な場合、対象プロジェクトが一覧にない場合は配信しません。停止するときは一覧から対象のパスを削除します。変更は次の新規セッションから反映されます。以前のヘルパーをインストール済みの場合は、上記の `cargo install` に `--force` を加えて同じ場所に更新してください。
+
+| クライアント | 設定と利用範囲 |
+|---|---|
+| Codex デスクトップ / CLI | 共通の `.codex/hooks.json`。プロジェクトを信頼し、デスクトップの **Settings → Hooks** または作成欄の **Review hooks**、CLI の `/hooks` で追加されたフックを確認して信頼します。その後、同じローカルフォルダで新規セッションを開始します。 [Codex Hooks](https://learn.chatgpt.com/docs/hooks#review-and-trust-hooks) |
+| Claude Code | `.claude/settings.local.json`。ローカルのプロジェクトを信頼して新規セッションを開始します。`--bare` などフックを無効にする起動方法では配信されません。 [Claude Code Hooks](https://code.claude.com/docs/en/hooks#sessionstart) |
+| Antigravity | `.agents/hooks.json`。公式フック対応のローカル App・CLI・IDE 用です。単一のワークスペースで開始し、フックを有効にします。 [Antigravity Hooks](https://antigravity.google/docs/hooks) |
+
+Windows 上で Codex CLI 0.163.0、同バージョンの Codex App Server、Claude Code 2.1.325 の新規セッションを使い、元のプロジェクトだけに知見が届くことを確認しました。Codex のデスクトップ画面での操作は未検証です。Antigravity はフックの入出力とプロジェクト分離をテスト済みです。実クライアントでは隔離したテスト環境の認証が必要だったため、配信までの確認は行えていません。
+
+既存のフックや設定は JSON の項目として保持します。Codex と Antigravity のフック設定にはこの端末の絶対パスが入るため、ローカル設定として管理してください。別フォルダのクローンや Git worktree は別プロジェクトとして扱います。WSL 内で起動するクライアント、クラウド実行、リモート実行はこの Windows 向け設定の対象外です。
+
+渡す内容は有効な知見の要約文です。エージェントは現在の依頼に関係するものを参考にし、プロジェクト指示に従います。配信された文は、クライアントの通常のモデル入力やセッション履歴に含まれ得ます。
+
+フック自体を削除するには、同じヘルパーから対象ルートで `lens-knowledge uninstall codex .` を実行します。Claude Code は `claude`、Antigravity は `agy` を指定します。
+
 ## WSL ヘルパー
 
 WSL ディストロ内のログは Linux 側の `lens-wsl-helper`（既定 `/usr/local/bin/lens-wsl-helper`、`settings.json` の `helperPath` で変更可）が正規化 NDJSON として送ります。ホスト側は `wsl.exe` 経由で起動・監視します。

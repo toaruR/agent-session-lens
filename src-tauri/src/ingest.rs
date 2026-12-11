@@ -27,7 +27,10 @@ fn emit_ev(app: &AppHandle, ev: &Ev) {
         Ev::ProjectsChanged { upserts, .. } => {
             let _ = app.emit("projects_changed", ev);
             for r in upserts {
-                let _ = app.emit("project_detail_changed", ipc::ev_project_detail_changed(&r.key));
+                let _ = app.emit(
+                    "project_detail_changed",
+                    ipc::ev_project_detail_changed(&r.key),
+                );
             }
         }
         Ev::ProjectDetailChanged { .. } => {
@@ -64,14 +67,15 @@ fn local_health(h: &lens_core::model::SourceHealth) -> SourceHealth {
     }
 }
 
-
 pub fn ingest(app: AppHandle, stop: Arc<AtomicBool>) {
     let shared = app.state::<Shared>();
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
     let sources = default_sources();
     let mut engine = Engine::new(sources.clone());
-    let mut detectors: Vec<ChangeDetector> =
-        sources.iter().map(|s| ChangeDetector::new(s.root.clone(), clock.clone())).collect();
+    let mut detectors: Vec<ChangeDetector> = sources
+        .iter()
+        .map(|s| ChangeDetector::new(s.root.clone(), clock.clone()))
+        .collect();
     let registry = SystemLxssRegistry;
     let probe = WslExeProbe;
     let launcher = NoLaunch;
@@ -119,9 +123,9 @@ pub fn ingest(app: AppHandle, stop: Arc<AtomicBool>) {
             for a in [Agent::ClaudeCode, Agent::Codex] {
                 known.push(v5::wsl_source_id(&st.name, a));
             }
-            let sv = supervisors
-                .entry(st.name.clone())
-                .or_insert_with(|| Supervisor::new(&st.name, &settings, wsl_launcher.clone(), clock.clone()));
+            let sv = supervisors.entry(st.name.clone()).or_insert_with(|| {
+                Supervisor::new(&st.name, &settings, wsl_launcher.clone(), clock.clone())
+            });
             sv.update_settings(&settings);
             sv.tick_with(&statuses);
         }
@@ -129,7 +133,12 @@ pub fn ingest(app: AppHandle, stop: Arc<AtomicBool>) {
 
         // Local health comes from a snapshot: refresh on change or periodically.
         if changed || last_local_health.is_none_or(|t| t.elapsed() >= LOCAL_HEALTH_EVERY) {
-            local_health_cache = engine.snapshot(Utc::now()).sources.iter().map(local_health).collect();
+            local_health_cache = engine
+                .snapshot(Utc::now())
+                .sources
+                .iter()
+                .map(local_health)
+                .collect();
             last_local_health = Some(Instant::now());
         }
         let mut health = local_health_cache.clone();
@@ -210,4 +219,3 @@ pub fn ingest(app: AppHandle, stop: Arc<AtomicBool>) {
         sv.tick(false);
     }
 }
-
