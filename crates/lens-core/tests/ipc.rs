@@ -253,6 +253,7 @@ fn f30_ipc_payload_truncated_nothing_on_disk() {
                     title: None,
                     last_user_message: Some(self.0.clone()),
                     last_assistant_message: None,
+                    last_thinking: None,
                     active_tool: None,
                 },
                 hierarchy: Hierarchy { parent_uid: None, child_uids: vec![], kind: SessionKind::TopLevel },

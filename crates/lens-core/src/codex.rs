@@ -166,6 +166,14 @@ impl CodexFile {
                         _ => {}
                     }
                 }
+                // Body is encrypted; only the plaintext summary is shown.
+                Some("reasoning") => {
+                    let parts: Vec<&str> = p["summary"]
+                        .as_array()
+                        .map(|a| a.iter().filter_map(|b| str_at(b, &["text"])).collect())
+                        .unwrap_or_default();
+                    s.thinking_text(&parts.join("\n\n"));
+                }
                 Some("function_call") | Some("custom_tool_call") | Some("local_shell_call") => {
                     let id = str_at(p, &["call_id"]).unwrap_or_default().to_string();
                     let name = str_at(p, &["name"]).unwrap_or("tool");

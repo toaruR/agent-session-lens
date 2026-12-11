@@ -149,6 +149,7 @@ fn f17_response_item_only_body() {
             meta("b1", "/w/repo", t, json!({})),
             json!({"type":"event_msg","timestamp":t.to_rfc3339(),"payload":{"type":"user_message","message":"do it"}}),
             msg("user", "do it", t),
+            json!({"type":"response_item","timestamp":t.to_rfc3339(),"payload":{"type":"reasoning","summary":[{"type":"summary_text","text":"plan A"},{"type":"summary_text","text":"plan B"}],"encrypted_content":"zz"}}),
             json!({"type":"event_msg","timestamp":t.to_rfc3339(),"payload":{"type":"agent_message","message":"done"}}),
             msg("assistant", "done", t),
         ],
@@ -159,6 +160,7 @@ fn f17_response_item_only_body() {
     assert_eq!(x.metrics.step_count, 2);
     assert_eq!(x.current_task.last_user_message.as_deref(), Some("do it"));
     assert_eq!(x.current_task.last_assistant_message.as_deref(), Some("done"));
+    assert_eq!(x.current_task.last_thinking.as_deref(), Some("plan A plan B"));
 }
 
 #[test]

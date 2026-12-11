@@ -62,6 +62,7 @@ export interface UnifiedSession {
     title?: string;
     lastUserMessage?: string;
     lastAssistantMessage?: string;
+    lastThinking?: string;
     activeTool?: { name: string; input: string; callId?: string; startedAt?: string };
   };
   hierarchy: { parentUid?: string; childUids: string[]; kind: SessionKind };

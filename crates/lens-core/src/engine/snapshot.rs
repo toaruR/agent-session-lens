@@ -51,6 +51,7 @@ impl Engine {
                         title,
                         last_user_message: s.last_user.clone(),
                         last_assistant_message: s.last_assistant.clone(),
+                        last_thinking: s.last_thinking.clone(),
                         active_tool: open_tool,
                     },
                     metrics: Metrics { step_count: s.step_count, tool_calls: s.tool_calls },

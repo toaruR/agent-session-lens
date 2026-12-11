@@ -36,6 +36,8 @@ pub struct SessionState {
     pub title_rank: u8,
     pub last_user: Option<String>,
     pub last_assistant: Option<String>,
+    /// Latest plaintext reasoning; display only (not counted as a step, not used for knowledge).
+    pub last_thinking: Option<String>,
 
     /// `Some(None)` = a turn is open; `Some(Some(end))` = last turn ended; `None` = no boundary seen.
     pub turn: Option<Option<TurnEnd>>,
@@ -71,6 +73,7 @@ impl SessionState {
             title_rank: 0,
             last_user: None,
             last_assistant: None,
+            last_thinking: None,
             turn: None,
             turn_changed_at: None,
             turn_reason: String::new(),
@@ -123,6 +126,15 @@ impl SessionState {
     pub fn assistant_text(&mut self, text: &str) {
         self.last_assistant = Some(redact::shape(text, redact::MAX_MESSAGE_CHARS));
         self.step_count += 1;
+        self.activity();
+    }
+
+    /// Empty (redacted / signature-only) reasoning keeps the previous value.
+    pub fn thinking_text(&mut self, text: &str) {
+        if text.trim().is_empty() {
+            return;
+        }
+        self.last_thinking = Some(redact::shape(text, redact::MAX_MESSAGE_CHARS));
         self.activity();
     }
 

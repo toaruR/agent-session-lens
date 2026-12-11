@@ -278,7 +278,12 @@ fn apply_assistant(s: &mut SessionState, v: &Value, ts: Option<chrono::DateTime<
                     let name = str_at(b, &["name"]).unwrap_or("tool");
                     s.tool_start(id, name, &tool_input_summary(&b["input"]), ts);
                 }
-                // thinking / redacted_thinking / server tool blocks are not display text.
+                Some("thinking") => {
+                    if let Some(t) = str_at(b, &["thinking"]) {
+                        s.thinking_text(t);
+                    }
+                }
+                // redacted_thinking / server tool blocks carry no display text.
                 _ => {}
             }
         }

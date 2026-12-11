@@ -471,6 +471,7 @@ fn sanitize_session(mut s: UnifiedSession) -> UnifiedSession {
         &mut t.title,
         &mut t.last_user_message,
         &mut t.last_assistant_message,
+        &mut t.last_thinking,
     ] {
         if let Some(v) = f.as_mut() {
             *v = sanitize(v, Field::Text);

@@ -88,16 +88,19 @@ fn claude_running_tool_then_waiting_input() {
     assert_eq!(x.projects[0].attribution, Attribution::GitRoot);
     assert_eq!(x.projects[0].name, "repo");
     assert_eq!(x.writer_version.as_deref(), Some("9.9.9"));
+    assert_eq!(x.current_task.last_thinking.as_deref(), Some("secret"));
 
     write_lines(&f, &[
         c_user(&e, "s1", json!([{"type":"tool_result","tool_use_id":"t1","content":"ok"}]), -10),
-        c_asst(&e, "s1", json!([{"type":"text","text":"All tests pass."}]), "end_turn", -9),
+        // Signature-only (empty) thinking keeps the previous plaintext.
+        c_asst(&e, "s1", json!([{"type":"thinking","thinking":"","signature":"x"},{"type":"text","text":"All tests pass."}]), "end_turn", -9),
     ]);
     let s = snap(&mut eng);
     let x = find(&s, "claude-local:s1");
     assert_eq!(x.status.value, StatusValue::WaitingInput);
     assert!(x.current_task.active_tool.is_none());
     assert_eq!(x.current_task.last_assistant_message.as_deref(), Some("All tests pass."));
+    assert_eq!(x.current_task.last_thinking.as_deref(), Some("secret"));
     // tool_result envelope is not a human message
     assert_eq!(x.current_task.last_user_message.as_deref(), Some("run the tests"));
 }

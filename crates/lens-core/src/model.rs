@@ -111,6 +111,9 @@ pub struct CurrentTask {
     pub title: Option<String>,
     pub last_user_message: Option<String>,
     pub last_assistant_message: Option<String>,
+    /// Latest plaintext reasoning (Claude `thinking`, Codex reasoning summary).
+    #[serde(default)]
+    pub last_thinking: Option<String>,
     pub active_tool: Option<ActiveTool>,
 }
 
@@ -290,6 +293,8 @@ pub mod v5 {
         pub last_user_message: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub last_assistant_message: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub last_thinking: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub active_tool: Option<ActiveTool>,
     }

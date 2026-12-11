@@ -153,6 +153,7 @@ fn sanitize_session(u: UnifiedSession) -> UnifiedSession {
             title: san_opt(&u.current_task.title),
             last_user_message: san_opt(&u.current_task.last_user_message),
             last_assistant_message: san_opt(&u.current_task.last_assistant_message),
+            last_thinking: san_opt(&u.current_task.last_thinking),
             active_tool: u.current_task.active_tool.map(|t| ActiveTool {
                 name: san(&t.name),
                 input: san(&t.input),
@@ -552,6 +553,7 @@ impl Aggregator {
                 title: s.title.clone(),
                 last_user_message: s.last_user.clone(),
                 last_assistant_message: s.last_assistant.clone(),
+                last_thinking: s.last_thinking.clone(),
                 active_tool: s.open_tools.last().map(|t| ActiveTool {
                     name: t.name.clone(),
                     input: t.input.clone(),

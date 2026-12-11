@@ -220,7 +220,7 @@ impl Receiver {
 /// Double redaction: never trust the helper's sanitization.
 fn resanitize(s: &mut UnifiedSession) {
     let t = &mut s.current_task;
-    for x in [&mut t.title, &mut t.last_user_message, &mut t.last_assistant_message].into_iter().flatten() {
+    for x in [&mut t.title, &mut t.last_user_message, &mut t.last_assistant_message, &mut t.last_thinking].into_iter().flatten() {
         *x = sanitize(x, Field::Text);
     }
     if let Some(a) = &mut t.active_tool {

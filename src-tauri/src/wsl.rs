@@ -20,6 +20,7 @@ pub fn wsl_input(s: &v5::UnifiedSession) -> SessionInput {
     st.title = s.current_task.title.clone();
     st.last_user = s.current_task.last_user_message.clone();
     st.last_assistant = s.current_task.last_assistant_message.clone();
+    st.last_thinking = s.current_task.last_thinking.clone();
     st.last_event_at = parse_ts(&s.last_activity_at);
     let r = &s.status.reason;
     st.turn_reason = match (r.find('('), r.rfind(')')) {

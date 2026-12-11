@@ -316,6 +316,7 @@ function SessionCard({ s, now, latest, tokenRevision }: { s: UnifiedSession; now
         <Field label="最初の依頼">{t.title ?? "—"}</Field>
         <Field label="直近の依頼">{t.lastUserMessage ?? "—"}</Field>
         <Field label="直近の応答">{t.lastAssistantMessage ?? "—"}</Field>
+        <Field label="直近の思考">{t.lastThinking ?? "—"}</Field>
         <Field label="プロジェクト">{s.projects.length ? s.projects.map((p) => `${p.displayPath} [${p.attribution}]`).join("\n") : "帰属不明"}</Field>
         <Field label="健全性">
           {s.health.completeness}

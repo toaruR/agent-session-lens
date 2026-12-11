@@ -87,5 +87,6 @@ The following protocol applies **ONLY during `strict-goal` workflows** (e.g., re
 - Bash で `grep` を使うと rtk フックが `rtk grep` に書き換え、`-h` などのフラグが壊れて何も出ないことがある。`/usr/bin/grep` で呼ぶ。
 - **Antigravity (AGY) の SQLite DB を開く際は `immutable=1` を指定してはならない**。`immutable=1` を付与すると WAL の未チェックポイント分が読めず、進行中の最新ステップを取りこぼす（実測で 4 ステップ欠落）。書き込み防止には `mode=ro` URI と接続直後の `PRAGMA query_only = ON;` を使用する。
 - **知見収集のお試しは Windows ローカルのセッションと配布用ビルドで行う。** 現行の WSL 取り込みは `wsl_input` で `SessionState::step_count` が初期値 `0` のままなので、正の位置を要求する抽出条件を通らない。開発起動では React の `StrictMode` により、カードを開いた直後の取得が取り消され、取得済みセッションの判定で再取得も抑止される場合がある。
+- **release 配置は `npx tauri build --no-bundle` で行い、その後に `cargo build --release --workspace` を走らせない。** 素の cargo ビルドは `custom-protocol` feature なしで `agent-session-lens.exe` を上書きし、起動すると devUrl(localhost)を読んで ERR_CONNECTION_REFUSED になる。helper 類が要るなら cargo を先に、tauri build を最後に。
 - **知見の抽出は直近の応答全体に 500 文字の上限を適用する。** `Tests passed` などを含んでいても、長い作業報告から該当箇所だけを切り出さない。動作確認は実際に検証を通した結果を `Tests passed: …` で始まる短い最終応答にして行う。同じセッションで次の応答が来ると抽出対象も切り替わる。
 <!-- knowledge-kit:end section=gotchas -->
