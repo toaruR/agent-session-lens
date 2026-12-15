@@ -2,9 +2,6 @@
 
 [English](README.md) | 日本語
 
-> [!WARNING]
-> 本プロジェクトは現在開発中（WIP）です。
-
 Claude Code、Codex、Antigravity、Cursor のローカルセッションログ（読み取り専用）を監視し、プロジェクト単位で「今どのエージェントが何をしているか」を表示するデスクトップアプリ（Tauri + React + Rust）。WSL 上の Claude Code と Codex のセッションは `lens-wsl-helper` 経由で取り込みます。
 
 Windows 版 Cursor のローカルセッションは、`%APPDATA%\Cursor\User\globalStorage\state.vscdb` から自動で読み取ります。モデルの指定やログのエクスポートは不要です。CLI とクラウドのセッション、トークン集計、Cursor への知見配信は対象外です。
@@ -17,7 +14,7 @@ Windows 版 Cursor のローカルセッションは、`%APPDATA%\Cursor\User\gl
 
 ### コンパクトモード
 
-ウィンドウ幅が 900 px 未満になると、プロジェクト名と更新時刻の間に直近の依頼を1行で表示します。収まらない部分は「…」で省略します。依頼文にマウスを置くと、省略前の内容を確認できます。
+ウィンドウ幅が 640 px 未満ではプロジェクト名と更新時刻の間に直近の依頼を1行で表示し、640 px 以上では直近の依頼と直近の応答を並べて表示します。収まらない部分は「…」で省略し、マウスを置くと省略前の内容を確認できます。
 
 ![Agent Session Lens — コンパクトモード](docs/assets/screenshot-compact.png)
 

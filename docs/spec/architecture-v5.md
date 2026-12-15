@@ -113,7 +113,7 @@ fork 継承レコードの `timestamp` は fork 時刻に書き換わる。0 始
 
 `cursorDiskKV` の `composerData` から、旧形式では `fullConversationHeadersOnly`、新形式では `headerLog` が指す `composerConvHeaders` の連番チャンクを読む。メッセージ順はこの索引に従い、直近の依頼・応答と実行中ツールの詳細を `bubbleId` で取得する。実行中は `status` が `aborted` のままでも `unfinishedRunAt` が残る。承認待ちは入力待ちを優先する。活動時刻には会話と各メッセージの作成、開始、完了、更新のうち最新の時刻を使う。`agent-transcripts` の JSONL は応答完了まで生成されない場合があり、重複を防ぐため取り込まない。
 
-プロジェクト一覧の `lastUserMessage` は、最終活動が新しい順にトップレベルと fork のセッションから空でない直近の依頼を1件選び、機密情報をマスクしたもの。該当する依頼がなければ省略する。幅 900 px 未満でのみ、プロジェクト名と更新時刻の間に1行で表示する。長い依頼は表示幅に合わせて末尾を省略し、ホバーで省略前の文面を表示する。
+プロジェクト一覧の `lastUserMessage` と `lastAssistantMessage` は、最終活動が新しい順にトップレベルと fork のセッションから空でない直近の依頼・直近の応答をそれぞれ1件選び、機密情報をマスクしたもの。該当する文面がなければ省略する。幅 640 px 未満ではプロジェクト名と更新時刻の間に直近の依頼を1行で表示し、幅 640 px 以上では直近の依頼と直近の応答をそれぞれ独立した列で1行表示する。長い文面は表示幅に合わせて末尾を省略し、ホバーで省略前の文面を表示する。
 
 ## 6. WSL ヘルパー
 
@@ -172,7 +172,7 @@ NDJSON は helper → Lens の 1 行 1 メッセージ（各行 MAX_LINE_BYTES �
 "Conf":{"enum":["high","low"]},
 "Diag":{"type":"object","required":["code","count"],"properties":{"code":{"type":"string"},"count":{"$ref":"#/definitions/N"}}},
 "Origin":{"type":"object","required":["kind"],"properties":{"kind":{"enum":["windows","wsl"]},"distro":{"type":"string"}}},
-"ProjectActivity":{"type":"object","required":["key","name","origin","lastUpdatedSource","updating","originAvailable","agents","sessionUids"],"properties":{"key":{"type":"string","minLength":1},"name":{"type":"string"},"origin":{"$ref":"#/definitions/Origin"},"lastUpdatedAt":{"$ref":"#/definitions/ts"},"lastUpdatedSource":{"$ref":"#/definitions/Src"},"lastUserMessage":{"type":"string"},"updating":{"type":"boolean"},"updatingConfidence":{"$ref":"#/definitions/Conf"},"originAvailable":{"type":"boolean"},"agents":{"type":"array","items":{"$ref":"#/definitions/Agent"}},"sessionUids":{"type":"array","items":{"type":"string"}}}},
+"ProjectActivity":{"type":"object","required":["key","name","origin","lastUpdatedSource","updating","originAvailable","agents","sessionUids"],"properties":{"key":{"type":"string","minLength":1},"name":{"type":"string"},"origin":{"$ref":"#/definitions/Origin"},"lastUpdatedAt":{"$ref":"#/definitions/ts"},"lastUpdatedSource":{"$ref":"#/definitions/Src"},"lastUserMessage":{"type":"string"},"lastAssistantMessage":{"type":"string"},"updating":{"type":"boolean"},"updatingConfidence":{"$ref":"#/definitions/Conf"},"originAvailable":{"type":"boolean"},"agents":{"type":"array","items":{"$ref":"#/definitions/Agent"}},"sessionUids":{"type":"array","items":{"type":"string"}}}},
 "UnifiedSession":{"type":"object","required":["sessionUid","nativeId","agent","sourceId","origin","projects","lastActivitySource","status","currentTask","hierarchy","health"],"properties":{"sessionUid":{"type":"string"},"nativeId":{"type":"string"},"agent":{"$ref":"#/definitions/Agent"},"sourceId":{"type":"string"},"origin":{"$ref":"#/definitions/Origin"},"lastActivityAt":{"$ref":"#/definitions/ts"},"lastActivitySource":{"$ref":"#/definitions/Src"},
 "projects":{"type":"array","items":{"type":"object","required":["key","name","displayPath","attribution"],"properties":{"key":{"type":"string","minLength":1},"name":{"type":"string"},"displayPath":{"type":"string"},"attribution":{"enum":["git_root","raw_path"]}}}},
 "status":{"type":"object","required":["value","reason","confidence","stale","autoReview"],"properties":{"value":{"enum":["running","waiting_input","idle","error","unknown"]},"confidence":{"$ref":"#/definitions/Conf"},"stale":{"type":"boolean"},"autoReview":{"type":"boolean"}}},

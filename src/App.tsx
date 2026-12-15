@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { relativeTime, requestPreview, updatingLabel } from "./format";
+import { relativeTime, replyPreview, requestPreview, updatingLabel } from "./format";
 import { newestFirst } from "./sessionOrder";
 import { useSessionKnowledgeContext } from "./knowledgeContext";
 import type { Agent, Detail, IpcError, ProjectActivity, SourceHealth, SourceState, StatusValue, TokenReport, TokenUsage, UnifiedSession } from "./types";
@@ -176,6 +176,7 @@ type OnSelect = (key: string, e: MouseEvent) => void;
 function ProjectRow({ p, selected, onSelect, now }: { p: ProjectActivity; selected: boolean; onSelect: OnSelect; now: number }) {
   const age = ageSeconds(p.lastUpdatedAt, now);
   const request = requestPreview(p.lastUserMessage);
+  const reply = replyPreview(p.lastAssistantMessage);
   const when = p.updating ? updatingLabel(true, p.updatingConfidence) : age === null ? "—" : relativeTime(age, p.lastUpdatedSource);
   return (
     <tr
@@ -186,16 +187,22 @@ function ProjectRow({ p, selected, onSelect, now }: { p: ProjectActivity; select
       className={`cursor-pointer border-t border-zinc-200 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-800/50 ${selected ? "bg-sky-50 dark:bg-sky-950/30" : ""}`}
     >
       <td className="py-1 pr-2 [overflow-wrap:anywhere] min-[900px]:py-2">
-        <span className="flex items-baseline gap-3 min-[900px]:inline">
-          <span className={`font-medium max-[900px]:truncate ${request ? "max-[900px]:w-[min(40%,14rem)] max-[900px]:shrink-0" : ""}`} title={p.name}>{p.name}</span>
+        <span className="flex items-baseline gap-3 min-[640px]:inline">
+          <span className={`font-medium max-[640px]:truncate ${request ? "max-[640px]:w-[min(40%,14rem)] max-[640px]:shrink-0" : ""}`} title={p.name}>{p.name}</span>
           {request && (
-            <span className="min-w-0 flex-1 truncate text-xs text-zinc-600 min-[900px]:hidden dark:text-zinc-400" title={request}>
+            <span className="min-w-0 flex-1 truncate text-xs text-zinc-600 min-[640px]:hidden dark:text-zinc-400" title={request}>
               <span className="sr-only">直近の依頼　</span>{request}
             </span>
           )}
         </span>
         {p.origin.kind === "wsl" && <span className="ml-1 hidden text-xs text-zinc-500 min-[900px]:inline">(WSL: {p.origin.distro ?? ""})</span>}
         {!p.originAvailable && <span className="ml-2 hidden rounded bg-zinc-200 px-1.5 py-0.5 text-xs text-zinc-600 min-[900px]:inline dark:bg-zinc-800 dark:text-zinc-400">停止中</span>}
+      </td>
+      <td className="hidden truncate py-1 pr-2 text-xs text-zinc-600 min-[640px]:table-cell min-[900px]:py-2 dark:text-zinc-400" title={request || undefined}>
+        {request || "—"}
+      </td>
+      <td className="hidden truncate py-1 pr-2 text-xs text-zinc-600 min-[640px]:table-cell min-[900px]:py-2 dark:text-zinc-400" title={reply || undefined}>
+        {reply || "—"}
       </td>
       <td className={`whitespace-nowrap py-1 pr-2 text-xs min-[900px]:py-2 ${p.updating ? "font-medium text-emerald-600" : "text-zinc-500"}`}>{when}</td>
       <td className="hidden py-2 pr-2 text-xs text-zinc-600 min-[900px]:table-cell dark:text-zinc-400">{p.agents.map((a) => AGENT_LABEL[a]).join(", ")}</td>
@@ -207,15 +214,19 @@ function ProjectList({ projects, selected, onSelect, now }: { projects: ProjectA
   return (
     <table className="w-full table-fixed border-collapse text-sm">
       <colgroup>
-        <col />
-        <col className="w-20 min-[900px]:w-28" />
-        <col className="hidden w-48 min-[900px]:table-column" />
+        <col className="min-[640px]:w-36 min-[1200px]:w-48" />
+        <col className="hidden min-[640px]:table-column" />
+        <col className="hidden min-[640px]:table-column" />
+        <col className="w-20" />
+        <col className="hidden min-[900px]:table-column min-[900px]:w-32 min-[1200px]:w-44" />
       </colgroup>
-      <thead className="hidden min-[900px]:table-header-group">
+      <thead className="hidden min-[640px]:table-header-group">
         <tr className="text-left text-xs text-zinc-500">
           <th className="py-1 pr-2 font-medium">プロジェクト</th>
-          <th className="w-28 py-1 pr-2 font-medium">更新</th>
-          <th className="w-48 py-1 pr-2 font-medium">エージェント</th>
+          <th className="py-1 pr-2 font-medium">直近の依頼</th>
+          <th className="py-1 pr-2 font-medium">直近の応答</th>
+          <th className="w-20 py-1 pr-2 font-medium">更新</th>
+          <th className="hidden py-1 pr-2 font-medium min-[900px]:table-cell">エージェント</th>
         </tr>
       </thead>
       <tbody>

@@ -35,6 +35,7 @@ fn project() -> ProjectActivity {
         last_updated_at: Some(TS.into()),
         last_updated_source: TimeSource::Event,
         last_user_message: Some("直近の依頼".into()),
+        last_assistant_message: Some("直近の応答".into()),
         updating: true,
         updating_confidence: Some(Confidence::High),
         origin_available: true,

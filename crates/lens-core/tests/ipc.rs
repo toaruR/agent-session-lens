@@ -25,6 +25,7 @@ fn row(key: &str, at: Option<&str>) -> ProjectActivity {
         last_updated_at: at.map(String::from),
         last_updated_source: TimeSource::Event,
         last_user_message: None,
+        last_assistant_message: None,
         updating: false,
         updating_confidence: None,
         origin_available: true,

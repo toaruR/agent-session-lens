@@ -42,6 +42,7 @@ export interface ProjectActivity {
   lastUpdatedAt?: string;
   lastUpdatedSource: TimeSource;
   lastUserMessage?: string;
+  lastAssistantMessage?: string;
   updating: boolean;
   updatingConfidence?: Confidence;
   originAvailable: boolean;

@@ -1,7 +1,7 @@
 // Run: node --test src/format.test.ts (Node >= 22.18 strips types). Excluded from tsc/vite (no node types).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { relativeTime, requestPreview, updatingLabel } from "./format.ts";
+import { relativeTime, replyPreview, requestPreview, updatingLabel } from "./format.ts";
 
 test("request preview keeps the request and folds whitespace without clipping text", () => {
   assert.equal(requestPreview(), "");
@@ -10,6 +10,13 @@ test("request preview keeps the request and folds whitespace without clipping te
   assert.equal(requestPreview("# Files mentioned by the user: example.png ## My request: 一覧に表示"), "一覧に表示");
   assert.equal(requestPreview("見出しは ## My request: のまま"), "見出しは ## My request: のまま");
   assert.equal(requestPreview("長".repeat(300)), "長".repeat(300));
+});
+
+test("reply preview folds whitespace without clipping text", () => {
+  assert.equal(replyPreview(), "");
+  assert.equal(replyPreview("   "), "");
+  assert.equal(replyPreview("  修正を\n反映しました  "), "修正を 反映しました");
+  assert.equal(replyPreview("長".repeat(300)), "長".repeat(300));
 });
 
 test("relativeTime: under one minute", () => {
