@@ -5,9 +5,9 @@
 > [!WARNING]
 > 本プロジェクトは現在開発中（WIP）です。
 
-Claude Code、Codex、Antigravity、Cursor（Grok Build）のローカルセッションログ（読み取り専用）を監視し、プロジェクト単位で「今どのエージェントが何をしているか」を表示するデスクトップアプリ（Tauri + React + Rust）。WSL 上の Claude Code と Codex のセッションは `lens-wsl-helper` 経由で取り込みます。
+Claude Code、Codex、Antigravity、Cursor のローカルセッションログ（読み取り専用）を監視し、プロジェクト単位で「今どのエージェントが何をしているか」を表示するデスクトップアプリ（Tauri + React + Rust）。WSL 上の Claude Code と Codex のセッションは `lens-wsl-helper` 経由で取り込みます。
 
-Windows 版 Cursor（Grok Build）のローカルセッションは、`%APPDATA%\Cursor\User\globalStorage\state.vscdb` から自動で読み取ります。モデルの指定やログのエクスポートは不要です。CLI とクラウドのセッション、トークン集計、Cursor への知見配信は対象外です。
+Windows 版 Cursor のローカルセッションは、`%APPDATA%\Cursor\User\globalStorage\state.vscdb` から自動で読み取ります。モデルの指定やログのエクスポートは不要です。CLI とクラウドのセッション、トークン集計、Cursor への知見配信は対象外です。
 
 ## スクリーンショット
 

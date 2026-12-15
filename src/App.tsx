@@ -8,7 +8,7 @@ import type { Agent, Detail, IpcError, ProjectActivity, SourceHealth, SourceStat
 
 // All log-derived strings are rendered as React text nodes only (architecture-v5 section 9).
 
-const AGENT_LABEL: Record<Agent, string> = { claude_code: "Claude Code", codex: "Codex", agy: "Antigravity", cursor: "Cursor (Grok Build)" };
+const AGENT_LABEL: Record<Agent, string> = { claude_code: "Claude Code", codex: "Codex", agy: "Antigravity", cursor: "Cursor" };
 const RETRY_MS = 1000;
 const NOTICE_MS = 3000;
 // Editors reload settings.json on change; give the new window titles a moment to appear.
@@ -19,7 +19,7 @@ const EDITOR_LABEL: Record<string, string> = {
   "Code - Insiders": "VS Code Insiders",
   VSCodium: "VSCodium",
   "Code - OSS": "Code - OSS",
-  Cursor: "Cursor (Grok Build)",
+  Cursor: "Cursor",
   "Antigravity IDE": "Antigravity IDE",
 };
 
@@ -319,7 +319,7 @@ function SessionCard({ s, now, latest, tokenRevision }: { s: UnifiedSession; now
       {expanded && <div className="border-t border-zinc-200 p-2 dark:border-zinc-800">
         <SessionKnowledge s={s} />
         {s.agent === "cursor"
-          ? <Field label="トークン数">不明（Cursor の保存データから使用量を確認できません）</Field>
+          ? <Field label="トークン数">不明</Field>
           : <SessionTokens s={s} revision={tokenRevision} />}
         <Field label="状態の根拠">{`${s.status.reason} (確度 ${s.status.confidence})`}</Field>
         {t.activeTool && <Field label="実行中のツール">{`${t.activeTool.name}: ${t.activeTool.input}`}</Field>}

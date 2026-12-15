@@ -109,7 +109,7 @@ fork 継承レコードの `timestamp` は fork 時刻に書き換わる。0 始
 
 **Antigravity (AGY)**: `%USERPROFILE%\.gemini\{antigravity,antigravity-cli,antigravity-ide}\conversations\<uuid>.db`（上書きは `ANTIGRAVITY_HOME`）。SQLite を `mode=ro` かつ `PRAGMA query_only=ON` で開き、`-wal` 更新を検知して再読込する（WAL 未反映を防ぐため `immutable=1` は使用しない）。ID は `trajectory_meta.cascade_id`（またはファイル幹 UUID）。project は `trajectory_metadata_blob` の Field 7（または 1.1）の URI（`outside-of-project` 等の欠落時は None）。人の発言 = `step_type=14` の payload Field 19.2。title は最初の人の発言。アシスタント応答 = `step_type=15` の payload Field 20.1/8。ツール呼出 = `step_type=15` の Field 20.7（1=call_id, 2=name, 3=input）、旧コマンド = `step_type=21` の Field 28.23/25、ツール結果 = `step_type=132`。各ステップの `metadata` Field 1（`google.protobuf.Timestamp`）から時刻を取得。
 
-**Cursor（Grok Build）** は Windows 版の `%APPDATA%\Cursor\User\globalStorage\state.vscdb` を読み取り専用で開く。DB 本体と WAL を2秒ごとに確認する。`composerHeaders` の `composerId` と `workspaceIdentifier.uri` でセッションと作業フォルダを特定し、下書き、一時セッション、アーカイブ、クラウドを除く。既定では直近7日間に作成または更新された会話を読む。
+**Cursor** は Windows 版の `%APPDATA%\Cursor\User\globalStorage\state.vscdb` を読み取り専用で開く。DB 本体と WAL を2秒ごとに確認する。`composerHeaders` の `composerId` と `workspaceIdentifier.uri` でセッションと作業フォルダを特定し、下書き、一時セッション、アーカイブ、クラウドを除く。既定では直近7日間に作成または更新された会話を読む。
 
 `cursorDiskKV` の `composerData` から、旧形式では `fullConversationHeadersOnly`、新形式では `headerLog` が指す `composerConvHeaders` の連番チャンクを読む。メッセージ順はこの索引に従い、直近の依頼・応答と実行中ツールの詳細を `bubbleId` で取得する。実行中は `status` が `aborted` のままでも `unfinishedRunAt` が残る。承認待ちは入力待ちを優先する。活動時刻には会話と各メッセージの作成、開始、完了、更新のうち最新の時刻を使う。`agent-transcripts` の JSONL は応答完了まで生成されない場合があり、重複を防ぐため取り込まない。
 
