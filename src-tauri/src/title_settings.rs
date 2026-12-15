@@ -9,12 +9,13 @@ pub const PATH_MARKER: &str = "⟨${rootPath}⟩";
 const DEFAULT_TITLE: &str = "${dirty}${activeEditorShort}${separator}${rootName} ⟨${rootPath}⟩${separator}${profileName}${separator}${appName}";
 
 /// User settings folder under %APPDATA% for each editor, keyed by the app name in window titles.
-pub const EDITOR_DIRS: [(&str, &str); 6] = [
+pub const EDITOR_DIRS: [(&str, &str); 7] = [
     ("Visual Studio Code - Insiders", "Code - Insiders"),
     ("Visual Studio Code", "Code"),
     ("VSCodium", "VSCodium"),
     ("Code - OSS", "Code - OSS"),
     ("Cursor", "Cursor"),
+    ("Grok Build", "Cursor"),
     ("Antigravity IDE", "Antigravity IDE"),
 ];
 

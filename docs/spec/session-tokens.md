@@ -15,6 +15,7 @@ owner: ai
 - Codex: 最後の `event_msg/token_count/info.total_token_usage` を採用する。入力はキャッシュを含むため、通常入力は入力からキャッシュ入力とキャッシュ作成分を引いた値。`reasoning_output_tokens` は出力の内数で加算しない。`subagent_history_start_ordinal` がある場合、それより前の継承レコードを除外する。
 - Claude Code: `assistant.message.usage` を読み、同じ `message.id` は最後の値だけを数える。ID 欠落時は `uuid`、それも欠ける場合は行番号を使う。同一ファイル内の親/sidechain と `subagents/agent-*.jsonl` の子を分離する。
 - Antigravity: 読み取り専用 SQLite 接続で `steps.metadata` の protobuf field 9 を集計する。使用量が取れない形式では `gen_metadata.data` の field 1 → field 4 を使う。両テーブルを合算しない。usage の field 2/3/4/5 は通常入力/出力/キャッシュ作成/キャッシュ入力。
+- Cursor（Grok Build）のローカル DB では、応答やツール実行があっても全メッセージの `tokenCount` が 0 になる例を確認した。使用量は不明として扱い、推計やキャッシュ保存は行わない。
 
 Codex と Antigravity はキャッシュ作成量を実質記録しない（2026-10 時点の実ログで Codex の `cache_write_input_tokens` は全件 0、AGY の field 4 は全 DB・全モデルで不在。どちらも暗黙キャッシュで書き込み量を返さない）。UI ではこの 2 つの 0 を「記録なし」と表示する。
 

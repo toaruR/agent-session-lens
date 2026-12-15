@@ -109,6 +109,12 @@ fork 継承レコードの `timestamp` は fork 時刻に書き換わる。0 始
 
 **Antigravity (AGY)**: `%USERPROFILE%\.gemini\{antigravity,antigravity-cli,antigravity-ide}\conversations\<uuid>.db`（上書きは `ANTIGRAVITY_HOME`）。SQLite を `mode=ro` かつ `PRAGMA query_only=ON` で開き、`-wal` 更新を検知して再読込する（WAL 未反映を防ぐため `immutable=1` は使用しない）。ID は `trajectory_meta.cascade_id`（またはファイル幹 UUID）。project は `trajectory_metadata_blob` の Field 7（または 1.1）の URI（`outside-of-project` 等の欠落時は None）。人の発言 = `step_type=14` の payload Field 19.2。title は最初の人の発言。アシスタント応答 = `step_type=15` の payload Field 20.1/8。ツール呼出 = `step_type=15` の Field 20.7（1=call_id, 2=name, 3=input）、旧コマンド = `step_type=21` の Field 28.23/25、ツール結果 = `step_type=132`。各ステップの `metadata` Field 1（`google.protobuf.Timestamp`）から時刻を取得。
 
+**Cursor（Grok Build）** は Windows 版の `%APPDATA%\Cursor\User\globalStorage\state.vscdb` を読み取り専用で開く。DB 本体と WAL を2秒ごとに確認する。`composerHeaders` の `composerId` と `workspaceIdentifier.uri` でセッションと作業フォルダを特定し、下書き、一時セッション、アーカイブ、クラウドを除く。既定では直近7日間に作成または更新された会話を読む。
+
+`cursorDiskKV` の `composerData` から、旧形式では `fullConversationHeadersOnly`、新形式では `headerLog` が指す `composerConvHeaders` の連番チャンクを読む。メッセージ順はこの索引に従い、直近の依頼・応答と実行中ツールの詳細を `bubbleId` で取得する。実行中は `status` が `aborted` のままでも `unfinishedRunAt` が残る。承認待ちは入力待ちを優先する。活動時刻には会話と各メッセージの作成、開始、完了、更新のうち最新の時刻を使う。`agent-transcripts` の JSONL は応答完了まで生成されない場合があり、重複を防ぐため取り込まない。
+
+プロジェクト一覧の `lastUserMessage` は、最終活動が新しい順にトップレベルと fork のセッションから空でない直近の依頼を1件選び、機密情報をマスクしたもの。該当する依頼がなければ省略する。幅 900 px 未満でのみ、プロジェクト名と更新時刻の間に1行で表示する。長い依頼は表示幅に合わせて末尾を省略し、ホバーで省略前の文面を表示する。
+
 ## 6. WSL ヘルパー
 
 - ディストロ一覧は `HKCU\Software\Microsoft\Windows\CurrentVersion\Lxss\{GUID}` の `DistributionName` / `Version`（WSL を起こさない）。`Version=2` だけ対象、他は `unsupported`。稼働確認は DISTRO_POLL_SECS ごと。停止中は起動せず、`disabledDistros` は監視しない。
@@ -161,12 +167,12 @@ NDJSON は helper → Lens の 1 行 1 メッセージ（各行 MAX_LINE_BYTES �
 {"$schema":"http://json-schema.org/draft-07/schema#","definitions":{
 "ts":{"type":"string","format":"date-time"},
 "N":{"type":"integer","minimum":0},
-"Agent":{"enum":["claude_code","codex","agy"]},
+"Agent":{"enum":["claude_code","codex","agy","cursor"]},
 "Src":{"enum":["event","file_mtime"]},
 "Conf":{"enum":["high","low"]},
 "Diag":{"type":"object","required":["code","count"],"properties":{"code":{"type":"string"},"count":{"$ref":"#/definitions/N"}}},
 "Origin":{"type":"object","required":["kind"],"properties":{"kind":{"enum":["windows","wsl"]},"distro":{"type":"string"}}},
-"ProjectActivity":{"type":"object","required":["key","name","origin","lastUpdatedSource","updating","originAvailable","agents","sessionUids"],"properties":{"key":{"type":"string","minLength":1},"name":{"type":"string"},"origin":{"$ref":"#/definitions/Origin"},"lastUpdatedAt":{"$ref":"#/definitions/ts"},"lastUpdatedSource":{"$ref":"#/definitions/Src"},"updating":{"type":"boolean"},"updatingConfidence":{"$ref":"#/definitions/Conf"},"originAvailable":{"type":"boolean"},"agents":{"type":"array","items":{"$ref":"#/definitions/Agent"}},"sessionUids":{"type":"array","items":{"type":"string"}}}},
+"ProjectActivity":{"type":"object","required":["key","name","origin","lastUpdatedSource","updating","originAvailable","agents","sessionUids"],"properties":{"key":{"type":"string","minLength":1},"name":{"type":"string"},"origin":{"$ref":"#/definitions/Origin"},"lastUpdatedAt":{"$ref":"#/definitions/ts"},"lastUpdatedSource":{"$ref":"#/definitions/Src"},"lastUserMessage":{"type":"string"},"updating":{"type":"boolean"},"updatingConfidence":{"$ref":"#/definitions/Conf"},"originAvailable":{"type":"boolean"},"agents":{"type":"array","items":{"$ref":"#/definitions/Agent"}},"sessionUids":{"type":"array","items":{"type":"string"}}}},
 "UnifiedSession":{"type":"object","required":["sessionUid","nativeId","agent","sourceId","origin","projects","lastActivitySource","status","currentTask","hierarchy","health"],"properties":{"sessionUid":{"type":"string"},"nativeId":{"type":"string"},"agent":{"$ref":"#/definitions/Agent"},"sourceId":{"type":"string"},"origin":{"$ref":"#/definitions/Origin"},"lastActivityAt":{"$ref":"#/definitions/ts"},"lastActivitySource":{"$ref":"#/definitions/Src"},
 "projects":{"type":"array","items":{"type":"object","required":["key","name","displayPath","attribution"],"properties":{"key":{"type":"string","minLength":1},"name":{"type":"string"},"displayPath":{"type":"string"},"attribution":{"enum":["git_root","raw_path"]}}}},
 "status":{"type":"object","required":["value","reason","confidence","stale","autoReview"],"properties":{"value":{"enum":["running","waiting_input","idle","error","unknown"]},"confidence":{"$ref":"#/definitions/Conf"},"stale":{"type":"boolean"},"autoReview":{"type":"boolean"}}},
@@ -188,7 +194,7 @@ NDJSON は helper → Lens の 1 行 1 メッセージ（各行 MAX_LINE_BYTES �
 {"required":["code"],"properties":{"type":{"const":"error"},"code":{"enum":["root_unreadable","internal"]}}}]}}}
 ```
 
-文字列フィールド（`sessionUid`、`key`、`name` など）は string。`sessionUid` = `${sourceId}:${nativeId}`。`sourceId` = `claude-local` / `claude-app-remote` / `codex-local` / `agy-*` / `wsl:<distro>:claude|codex`。帰属不明の `key` は `"unattributed"`。`projects_changed` は `{upserts, removes, order}`、`project_detail_changed` は `{key}`、`health_changed` は `{sources}`（`Ev`）。automated は ProjectActivity に含めない。
+文字列フィールド（`sessionUid`、`key`、`name` など）は string。`sessionUid` = `${sourceId}:${nativeId}`。`sourceId` = `claude-local` / `claude-app-remote` / `codex-local` / `agy-*` / `cursor-local` / `wsl:<distro>:claude|codex`。帰属不明の `key` は `"unattributed"`。`projects_changed` は `{upserts, removes, order}`、`project_detail_changed` は `{key}`、`health_changed` は `{sources}`（`Ev`）。automated は ProjectActivity に含めない。
 
 ## 8. IPC と実装
 
@@ -304,4 +310,4 @@ NDJSON は helper → Lens の 1 行 1 メッセージ（各行 MAX_LINE_BYTES �
 | TRUNC_TEXT_CHARS / TRUNC_OUT_CHARS | 上限超の発言・出力の中間が見えない | 全文保持 | 記録（切り詰めて送る） | 全文検索は不可 |
 | Windows パスキーの小文字化 | 大小文字で別物の `C:\Work\Repo` と `c:\work\repo` が 1 行に統合される（F18） | 大小文字を保つ | 記録 | 区別するディレクトリは統合される |
 
-範囲外: Cursor / multi_root・alias・linked worktree 統合 / tokens / トレイ・トースト・単一インスタンス / 多世代ツリー詳細 UI / hooks 連携 / Version=2 以外の WSL / ネットワーク上の DB / Cloud Agent 履歴 / 公式 export 形式 / ヘルパーの配布・同梱・インストール / ビルド・CI / 運用
+範囲外: Cursor CLI / multi_root・alias・linked worktree 統合 / tokens / トレイ・トースト・単一インスタンス / 多世代ツリー詳細 UI / hooks 連携 / Version=2 以外の WSL / ネットワーク上の DB / Cloud Agent 履歴 / 公式 export 形式 / ヘルパーの配布・同梱・インストール / ビルド・CI / 運用

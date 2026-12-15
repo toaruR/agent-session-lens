@@ -123,6 +123,22 @@ fn all_supported_sources_preserve_evidence() {
 }
 
 #[test]
+fn cursor_only_promotes_completed_replies() {
+    let (mut agg, mut coordinator, mut service) = harness();
+    let mut session = input("cursor-local", Agent::Cursor, "chat", project("repo"));
+    session.state.end_turn(TurnEnd::Aborted, Some(at(0)), "aborted");
+    agg.upsert(session.clone());
+    agg.ingest_knowledge(&mut coordinator, &mut service);
+    assert!(service.store().snapshot().records.is_empty());
+    session.state.end_turn(TurnEnd::Complete, Some(at(1)), "completed");
+    agg.upsert(session);
+    agg.ingest_knowledge(&mut coordinator, &mut service);
+    let evidence = &service.store().snapshot().records[0].evidence[0];
+    assert_eq!(evidence.source, "cursor");
+    assert_eq!(evidence.locator, "step:2");
+}
+
+#[test]
 fn mnt_c_and_windows_path_share_project() {
     let mut resolver = ProjectResolver::default();
     let windows = resolver.resolve("C:/work/a").unwrap();

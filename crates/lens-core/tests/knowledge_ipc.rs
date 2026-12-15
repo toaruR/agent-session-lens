@@ -53,6 +53,7 @@ fn project(key: &str) -> ProjectActivity {
     ProjectActivity {
         key: key.into(), name: key.into(), origin: Origin { kind: OriginKind::Windows, distro: None },
         last_updated_at: None, last_updated_source: TimeSource::Event, updating: false,
+        last_user_message: None,
         updating_confidence: None, origin_available: true, agents: vec![Agent::Codex], session_uids: vec![],
     }
 }

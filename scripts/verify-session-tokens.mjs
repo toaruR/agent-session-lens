@@ -20,7 +20,17 @@ try {
     window.isTauri = true;
     window.tokenCalls = [];
     const project = { key:'repo', name:'Token Test Project', origin:{kind:'windows'}, lastUpdatedAt:'2026-10-18T12:00:00Z',
+      lastUserMessage:'前の依頼',
       lastUpdatedSource:'event', updating:false, originAvailable:true, agents:['codex','claude_code','agy'], sessionUids:['new','old','unknown','error'] };
+    window.previewProjects = async () => {
+      const upserts = [
+        { ...project, name:'agent-session-lens', lastUserMessage:'プロジェクト一覧に直近の依頼を表示して、文字数が多くて一行に収まらない場合は画面の幅に合わせて省略してください。' },
+        { ...project, key:'two', name:'atlas-cue', updating:true, lastUserMessage:'ビルドを確認して' },
+        { ...project, key:'three', name:'very-long-project-name-'.repeat(12), lastUserMessage:'A'.repeat(300) },
+        { ...project, key:'four', name:'idle-talk', lastUserMessage:undefined },
+      ].map((p,i) => ({...p, lastUpdatedAt:new Date(Date.now()-(32 + i*24)*60000).toISOString()}));
+      await emit('projects_changed', {upserts, removes:[], order:upserts.map(p=>p.key)});
+    };
     const session = (id, agent, time) => ({sessionUid:id, nativeId:id, agent, sourceId:agent+'-local', origin:{kind:'windows'},
       lastActivityAt:time, lastActivitySource:'event', projects:[],
       status:{value:'idle',reason:'turn completed',confidence:'high',stale:false,autoReview:false},
@@ -112,11 +122,14 @@ try {
   assert.equal(await latest.getAttribute("open"), null);
   assert.equal(await old.getAttribute("open"), null);
   assert.equal(await failed.getAttribute("open"), "");
-  // Compact mode fills the window with just project names and update times.
+  // A projects_changed event also refreshes the single-line compact preview.
   assert.equal(await page.getByRole("heading", { name: "Agent Session Lens" }).count(), 0);
   await page.getByRole("button", { name: /ログ収集の状態/ }).click();
   const main = page.getByRole("main", { name: "プロジェクト一覧" });
-  for (const width of [320, 600, 899]) {
+  await page.evaluate(() => window.previewProjects());
+  const preview = main.getByTitle(/^プロジェクト一覧に直近/);
+  await preview.waitFor({ state: "attached" });
+  for (const width of [320, 600, 644, 899]) {
     await page.setViewportSize({ width, height: 240 });
     assert.equal(await page.locator("aside").isVisible(), false);
     assert.equal(await page.locator("footer").isVisible(), false);
@@ -124,10 +137,16 @@ try {
     assert.equal(await main.locator("tbody tr:first-child td:visible").count(), 2);
     assert.deepEqual(await main.boundingBox(), { x: 0, y: 0, width, height: 240 });
     assert.equal(await main.evaluate((el) => getComputedStyle(el).padding), "4px");
-    const name = main.locator("tbody tr:first-child td:first-child span").first();
-    await name.evaluate((el) => { el.textContent = "very-long-project-name-".repeat(12); });
+    assert.equal(await preview.isVisible(), true);
+    assert.equal(await preview.evaluate(el => el.title.endsWith("省略してください。")), true);
+    assert.equal(await preview.evaluate(el => getComputedStyle(el).textOverflow), "ellipsis");
+    assert.equal(await preview.evaluate(el => el.scrollWidth > el.clientWidth && el.clientWidth > 0), true);
+    assert.equal(await main.getByTitle("ビルドを確認して").isVisible(), true);
+    assert.equal(await main.locator("tbody tr").evaluateAll(rows => rows.every(r => r.offsetHeight === rows[0].offsetHeight)), true);
+    assert.equal(await main.locator("tbody tr:last-child").getByText("直近の依頼").count(), 0);
     assert.equal(await main.evaluate((el) => el.scrollWidth <= el.clientWidth), true);
     if (width === 320) await page.screenshot({ path: path.join(outDir, "compact.png") });
+    if (width === 644) await page.screenshot({ path: path.join(outDir, "compact-preview.png") });
   }
   for (const width of [900, 1280]) {
     await page.setViewportSize({ width, height: 900 });
@@ -135,12 +154,13 @@ try {
     assert.equal(await page.locator("footer").isVisible(), true);
     assert.equal(await main.locator("thead").isVisible(), true);
     assert.equal(await main.locator("tbody tr:first-child td:visible").count(), 3);
+    assert.equal(await preview.isVisible(), false);
     assert.equal(await failed.getAttribute("open"), "");
     assert.equal(await page.locator("#source-health-details").isVisible(), true);
   }
   await page.screenshot({ path: path.join(outDir, "normal.png") });
   assert.deepEqual(errors, []);
-  console.log("PASS: session tokens and retry; compact layout at 320/600/899px, normal layout at 900/1280px, state preserved across resize");
+  console.log("PASS: session tokens and retry; compact request at 320/600/644/899px, normal layout at 900/1280px, state preserved across resize");
 } finally {
   await browser.close();
 }

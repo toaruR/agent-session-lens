@@ -50,6 +50,37 @@ fn running(id: &str, kind: SessionKind, parent: Option<&str>, start: i64, tool: 
 }
 
 #[test]
+fn project_preview_uses_latest_human_request_and_refreshes_without_a_time_change() {
+    let mut agg = Aggregator::new(clock_at(110));
+    let older = running("older", SessionKind::TopLevel, None, 1, 2);
+    agg.upsert(claude(older, proj("repo")));
+    let mut latest = running("latest", SessionKind::Fork, None, 3, 4);
+    latest.last_user = Some("確認して TOKEN=private".into());
+    agg.upsert(claude(latest.clone(), proj("repo")));
+    let mut child = running("child", SessionKind::Subagent, Some("latest"), 5, 6);
+    child.last_user = Some("delegated instruction".into());
+    agg.upsert(claude(child, proj("repo")));
+    let mut blank = SessionState::new("blank", SessionKind::TopLevel);
+    blank.touch(Some(at(7)));
+    blank.last_user = Some("   ".into());
+    agg.upsert(claude(blank, proj("repo")));
+    let row = &agg.list_projects()[0];
+    assert_eq!(row.last_user_message.as_deref(), Some("確認して TOKEN=[REDACTED]"));
+    assert_eq!(agg.project_detail(&row.key).unwrap().project, *row);
+    agg.take_events();
+    latest.last_user = Some("次の依頼".into());
+    agg.upsert(claude(latest, proj("repo")));
+    assert!(agg.take_events().iter().any(|event| matches!(event,
+        lens_core::model::v5::Ev::ProjectsChanged { upserts, .. }
+        if upserts[0].last_user_message.as_deref() == Some("次の依頼")
+    )));
+    agg.remove("claude-local:latest");
+    assert_eq!(agg.list_projects()[0].last_user_message.as_deref(), Some("go"));
+    agg.remove("claude-local:older");
+    assert!(agg.list_projects()[0].last_user_message.is_none());
+}
+
+#[test]
 fn f2_child_idle_after_parent_end_turn() {
     let mut agg = Aggregator::new(clock_at(110));
     let mut parent = SessionState::new("p", SessionKind::TopLevel);

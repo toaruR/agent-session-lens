@@ -339,6 +339,7 @@ mod tests {
         let t = win(r"D:\work\repo");
         assert!(editor_title_matches(r"● a.rs - repo ⟨D:\work\repo⟩ - Visual Studio Code", &t));
         assert!(editor_title_matches(r"a.rs - sub ⟨d:\work\repo\sub⟩ - Cursor", &t));
+        assert!(editor_title_matches(r"a.rs - repo ⟨d:\work\repo⟩ - Grok Build", &t));
         assert!(!editor_title_matches(r"a.rs - repo ⟨D:\other\repo⟩ - Visual Studio Code", &t));
         assert!(!editor_title_matches(r"a.rs - repo2 ⟨D:\work\repo2⟩ - Visual Studio Code", &t));
     }

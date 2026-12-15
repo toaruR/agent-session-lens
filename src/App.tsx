@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { relativeTime, updatingLabel } from "./format";
+import { relativeTime, requestPreview, updatingLabel } from "./format";
 import { newestFirst } from "./sessionOrder";
 import { useSessionKnowledgeContext } from "./knowledgeContext";
 import type { Agent, Detail, IpcError, ProjectActivity, SourceHealth, SourceState, StatusValue, TokenReport, TokenUsage, UnifiedSession } from "./types";
 
 // All log-derived strings are rendered as React text nodes only (architecture-v5 section 9).
 
-const AGENT_LABEL: Record<Agent, string> = { claude_code: "Claude Code", codex: "Codex", agy: "Antigravity" };
+const AGENT_LABEL: Record<Agent, string> = { claude_code: "Claude Code", codex: "Codex", agy: "Antigravity", cursor: "Cursor (Grok Build)" };
 const RETRY_MS = 1000;
 const NOTICE_MS = 3000;
 // Editors reload settings.json on change; give the new window titles a moment to appear.
@@ -19,7 +19,7 @@ const EDITOR_LABEL: Record<string, string> = {
   "Code - Insiders": "VS Code Insiders",
   VSCodium: "VSCodium",
   "Code - OSS": "Code - OSS",
-  Cursor: "Cursor",
+  Cursor: "Cursor (Grok Build)",
   "Antigravity IDE": "Antigravity IDE",
 };
 
@@ -175,6 +175,7 @@ type OnSelect = (key: string, e: MouseEvent) => void;
 
 function ProjectRow({ p, selected, onSelect, now }: { p: ProjectActivity; selected: boolean; onSelect: OnSelect; now: number }) {
   const age = ageSeconds(p.lastUpdatedAt, now);
+  const request = requestPreview(p.lastUserMessage);
   const when = p.updating ? updatingLabel(true, p.updatingConfidence) : age === null ? "—" : relativeTime(age, p.lastUpdatedSource);
   return (
     <tr
@@ -185,11 +186,18 @@ function ProjectRow({ p, selected, onSelect, now }: { p: ProjectActivity; select
       className={`cursor-pointer border-t border-zinc-200 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-800/50 ${selected ? "bg-sky-50 dark:bg-sky-950/30" : ""}`}
     >
       <td className="py-1 pr-2 [overflow-wrap:anywhere] min-[900px]:py-2">
-        <span className="font-medium">{p.name}</span>
+        <span className="flex items-baseline gap-3 min-[900px]:inline">
+          <span className={`font-medium max-[900px]:truncate ${request ? "max-[900px]:w-[min(40%,14rem)] max-[900px]:shrink-0" : ""}`} title={p.name}>{p.name}</span>
+          {request && (
+            <span className="min-w-0 flex-1 truncate text-xs text-zinc-600 min-[900px]:hidden dark:text-zinc-400" title={request}>
+              <span className="sr-only">直近の依頼　</span>{request}
+            </span>
+          )}
+        </span>
         {p.origin.kind === "wsl" && <span className="ml-1 hidden text-xs text-zinc-500 min-[900px]:inline">(WSL: {p.origin.distro ?? ""})</span>}
         {!p.originAvailable && <span className="ml-2 hidden rounded bg-zinc-200 px-1.5 py-0.5 text-xs text-zinc-600 min-[900px]:inline dark:bg-zinc-800 dark:text-zinc-400">停止中</span>}
       </td>
-      <td className={`py-1 pr-2 text-xs min-[900px]:py-2 ${p.updating ? "font-medium text-emerald-600" : "text-zinc-500"}`}>{when}</td>
+      <td className={`whitespace-nowrap py-1 pr-2 text-xs min-[900px]:py-2 ${p.updating ? "font-medium text-emerald-600" : "text-zinc-500"}`}>{when}</td>
       <td className="hidden py-2 pr-2 text-xs text-zinc-600 min-[900px]:table-cell dark:text-zinc-400">{p.agents.map((a) => AGENT_LABEL[a]).join(", ")}</td>
     </tr>
   );
@@ -310,10 +318,12 @@ function SessionCard({ s, now, latest, tokenRevision }: { s: UnifiedSession; now
       </summary>
       {expanded && <div className="border-t border-zinc-200 p-2 dark:border-zinc-800">
         <SessionKnowledge s={s} />
-        <SessionTokens s={s} revision={tokenRevision} />
+        {s.agent === "cursor"
+          ? <Field label="トークン数">不明（Cursor の保存データから使用量を確認できません）</Field>
+          : <SessionTokens s={s} revision={tokenRevision} />}
         <Field label="状態の根拠">{`${s.status.reason} (確度 ${s.status.confidence})`}</Field>
         {t.activeTool && <Field label="実行中のツール">{`${t.activeTool.name}: ${t.activeTool.input}`}</Field>}
-        <Field label="最初の依頼">{t.title ?? "—"}</Field>
+        <Field label={s.agent === "cursor" ? "タイトル" : "最初の依頼"}>{t.title ?? "—"}</Field>
         <Field label="直近の依頼">{t.lastUserMessage ?? "—"}</Field>
         <Field label="直近の応答">{t.lastAssistantMessage ?? "—"}</Field>
         <Field label="直近の思考">{t.lastThinking ?? "—"}</Field>

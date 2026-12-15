@@ -5,7 +5,9 @@ English | [日本語](README.ja.md)
 > [!WARNING]
 > This project is currently under active development (WIP).
 
-A desktop application (Tauri + React + Rust) that monitors local session logs (read-only) of Claude Code and Codex, displaying what each agent is currently doing on a per-project basis in real time. Sessions running inside WSL are ingested via `lens-wsl-helper`.
+A desktop application (Tauri + React + Rust) that monitors local session logs (read-only) of Claude Code, Codex, Antigravity, and Cursor (Grok Build), displaying what each agent is currently doing on a per-project basis in real time. Claude Code and Codex sessions running inside WSL are ingested via `lens-wsl-helper`.
+
+Lens automatically reads local Cursor (Grok Build) desktop sessions on Windows from `%APPDATA%\Cursor\User\globalStorage\state.vscdb`. All models use the same source. Cursor CLI, cloud sessions, token accounting, and knowledge delivery to Cursor are outside this integration.
 
 ## Screenshots
 
@@ -15,7 +17,7 @@ A desktop application (Tauri + React + Rust) that monitors local session logs (r
 
 ### Compact mode
 
-Below 900 px wide, the app shows a compact project list.
+Below 900 px wide, each row shows the latest user request between the project name and update time. Long requests end in an ellipsis. Hover over the request to read the full preview.
 
 ![Agent Session Lens — compact mode](docs/assets/screenshot-compact.png)
 

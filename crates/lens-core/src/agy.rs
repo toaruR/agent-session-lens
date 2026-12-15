@@ -1,7 +1,6 @@
 //! Antigravity (AGY) adapter: read-only SQLite & lightweight protobuf wire decoder.
 
-use crate::knowledge::KnowledgeKind;
-use crate::knowledge_extract::{CandidateEvidence, KnowledgeCandidate};
+use crate::knowledge_extract::KnowledgeCandidate;
 use crate::model::SessionKind;
 use crate::session::{SessionState, TurnEnd};
 use chrono::{DateTime, Utc};
@@ -16,28 +15,7 @@ pub fn knowledge_candidate(
     text: &str,
     observed_at: &str,
 ) -> Option<KnowledgeCandidate> {
-    let lower = text.to_ascii_lowercase();
-    let verified = [
-        "test passed",
-        "tests passed",
-        "exit 0",
-        "verified",
-        "confirmed",
-    ]
-    .iter()
-    .any(|marker| lower.contains(marker));
-    (step > 0 && verified).then(|| KnowledgeCandidate {
-        claim: text.to_owned(),
-        kind: KnowledgeKind::Fact,
-        confidence: 0.9,
-        evidence: vec![CandidateEvidence {
-            session_uid: session_uid.to_owned(),
-            source: "agy".to_owned(),
-            locator: format!("step:{step}"),
-            excerpt: text.to_owned(),
-            observed_at: observed_at.to_owned(),
-        }],
-    })
+    crate::knowledge_extract::verified_step("agy", session_uid, step, text, observed_at)
 }
 
 #[derive(Debug, Default, Clone)]

@@ -74,7 +74,7 @@ pub fn ingest(app: AppHandle, stop: Arc<AtomicBool>) {
     let mut engine = Engine::new(sources.clone());
     let mut detectors: Vec<ChangeDetector> = sources
         .iter()
-        .map(|s| ChangeDetector::new(s.root.clone(), clock.clone()))
+        .map(|s| ChangeDetector::for_source(s, clock.clone()))
         .collect();
     let registry = SystemLxssRegistry;
     let probe = WslExeProbe;

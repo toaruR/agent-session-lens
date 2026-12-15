@@ -34,6 +34,7 @@ fn project() -> ProjectActivity {
         origin: Origin { kind: OriginKind::Windows, distro: None },
         last_updated_at: Some(TS.into()),
         last_updated_source: TimeSource::Event,
+        last_user_message: Some("直近の依頼".into()),
         updating: true,
         updating_confidence: Some(Confidence::High),
         origin_available: true,

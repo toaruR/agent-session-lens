@@ -1,6 +1,6 @@
 // Mirrors architecture-v5 section 7 (the single type definition of IPC and NDJSON).
 
-export type Agent = "claude_code" | "codex" | "agy";
+export type Agent = "claude_code" | "codex" | "agy" | "cursor";
 export type Completeness = "complete" | "partial" | "unsupported" | "unavailable";
 export type StatusValue = "running" | "waiting_input" | "idle" | "error" | "unknown";
 export type SessionKind = "top_level" | "subagent" | "fork" | "automated";
@@ -41,6 +41,7 @@ export interface ProjectActivity {
   origin: Origin;
   lastUpdatedAt?: string;
   lastUpdatedSource: TimeSource;
+  lastUserMessage?: string;
   updating: boolean;
   updatingConfidence?: Confidence;
   originAvailable: boolean;
