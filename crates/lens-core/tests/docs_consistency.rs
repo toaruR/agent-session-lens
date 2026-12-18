@@ -56,7 +56,7 @@ fn handler_commands() -> Vec<String> {
 #[test]
 fn doc_lists_every_tauri_command_and_no_extra() {
     let cmds = handler_commands();
-    assert_eq!(cmds.len(), 13, "registered command count changed: {cmds:?}");
+    assert_eq!(cmds.len(), 14, "registered command count changed: {cmds:?}");
     let d = doc();
     let m = missing(&d, &cmds);
     assert!(m.is_empty(), "commands missing from doc: {m:?}");

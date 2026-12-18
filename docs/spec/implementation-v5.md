@@ -23,6 +23,7 @@ related: [docs/spec/architecture-v5.md]
 | `set_distro_enabled` | `distro: string`, `enabled: bool` | `{ "ok": true }` | `invalid_argument`（distro 空）、`distro_not_found`（既知 distro 外）、`settings_save_failed` |
 | `set_source_root` | `source_id: string`, `path: string \| null` | `{ "ok": true }` | `invalid_argument`（空）、`source_not_found`、`path_invalid`、`settings_save_failed` |
 | `reveal_project` | `key: string` | プロジェクトを Explorer で選択 | project 不明又は起動失敗の固定文字列 |
+| `project_action` | `key: string`, `action: "vsCode" \| "cursor" \| "folder" \| "docker" \| "browser" \| "fork"` | 右クリックメニューの操作（エディタ・フォルダ・Docker 起動/停止・Git の push 先をブラウザ又は Fork で開く）の結果メッセージ | project 不明又は操作失敗の固定文字列 |
 | `focus_project` | `key: string` | 前面化した window 数 | project 不明又は window 操作失敗の固定文字列 |
 | `editors_without_title_path` | なし | title path marker が無い editor 名 | なし |
 | `install_title_path` | `editors: string[]` | 更新した editor 名 | 設定読書き失敗の固定文字列 |

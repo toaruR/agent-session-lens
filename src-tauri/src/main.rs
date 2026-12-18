@@ -11,7 +11,7 @@ mod wsl;
 use commands::{
     correct_knowledge, editors_without_title_path, focus_project, get_health, get_project_detail,
     get_project_knowledge, get_session_knowledge_context, get_session_tokens, install_title_path,
-    list_projects, reveal_project, set_distro_enabled, set_source_root,
+    list_projects, project_action, reveal_project, set_distro_enabled, set_source_root,
 };
 use lens_core::aggregator::Aggregator;
 use lens_core::clock::SystemClock;
@@ -72,7 +72,7 @@ fn main() {
             set_distro_enabled,
             set_source_root,
             reveal_project,
-            commands::project_action,
+            project_action,
             focus_project,
             editors_without_title_path,
             install_title_path,

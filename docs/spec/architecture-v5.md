@@ -213,7 +213,7 @@ NDJSON は helper → Lens の 1 行 1 メッセージ（各行 MAX_LINE_BYTES �
 - Reader: Windows は共有モード `READ | WRITE | DELETE` で開き読み終えたら閉じる。状態 `(fileId, offset, size, mtime)`。fileId 変更かサイズ縮小は先頭から再読込（`file_replaced`）。offset は完全な行の末尾でだけ進め、改行で終わらない末尾はバッファに残す（`incomplete_tail`）。UTF-8 は 1 行ごとに厳格デコードし失敗行は捨てる（置換も CP932 推定もしない）。
 - Change Detector: `notify` を DEBOUNCE_MS で集約し、HOT_WINDOW_SECS 以内のファイルを HOT_POLL_SECS ごとに確認、RECONCILE_SECS ごとに走査。あふれ（`IN_Q_OVERFLOW`、`max_user_watches` 超過、ReadDirectoryChangesW のあふれ）では即時照合。失敗は §3.3 のバックオフ。時刻は注入可能な Clock 経由（試験用）。
 - Aggregator: `sessionUid` で 1 つの表にまとめ、影響を受けたプロジェクトだけ再計算し、REEVAL_SECS ごとに全体を再評価、変化時だけ `projects_changed` を送る。
-- Project Resolver（共通）: `file://` をデコードし比較キーと表示文字列を分ける。Windows キーはドライブ文字大文字・`\` 区切り・末尾区切りなし・全体小文字化（F18）。Linux キーは大文字小文字を保ち、`/mnt/<drive>/…` は Windows キーへ。`.git` を RESOLVE_MAX_DEPTH 階層まで上方探索して `git_root`（git は起動せずキャッシュ）、無ければ `raw_path`。cwd がログに無いときだけ `projects=[]`。
+- Project Resolver（共通）: `file://` をデコードし比較キーと表示文字列を分ける。Windows キーはドライブ文字大文字・`\` 区切り・末尾区切りなし・全体小文字化（F18）。Linux キーは大文字小文字を保ち、`/mnt/<drive>/…` は Windows キーへ。`.git` を RESOLVE_MAX_DEPTH 階層まで上方探索して `git_root`（git は起動せずキャッシュ）。上方に無くても直下の子フォルダに `.git` があれば、cwd 自身を `git_root` として扱う（一覧に残る期間を Git リポジトリと同じにするため）。どちらも無ければ `raw_path`。cwd がログに無いときだけ `projects=[]`。
 
 ## 9. UI と安全
 
