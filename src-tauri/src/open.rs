@@ -101,7 +101,29 @@ pub fn agent_cwd_matches(cwd: &str, t: &Target) -> bool {
 }
 
 #[cfg(windows)]
-pub use win::{editors_without_marker, focus_project, reveal_project};
+pub use win::{browser, editor, editors_without_marker, focus_project, fork, reveal_project};
+
+#[cfg(not(windows))]
+pub fn editor(_: &Target, _: bool) -> Result<(), String> { Err("Windows 専用です".into()) }
+#[cfg(not(windows))]
+pub fn browser(_: &str) -> Result<(), String> { Err("Windows 専用です".into()) }
+#[cfg(not(windows))]
+pub fn fork(_: &std::path::Path) -> Result<(), String> { Err("Windows 専用です".into()) }
+
+fn exact_editor(title: &str, exe: &str, t: &Target) -> Result<bool, String> {
+    let Some(e) = parse_editor_title(title).filter(|e| origin_matches(e, t)) else { return Ok(false) };
+    if !matches!(exe, "code.exe" | "cursor.exe") { return Ok(false); }
+    if let Some(p) = e.root_path {
+        if title.matches(PATH_OPEN).count() != 1 || title.matches(PATH_CLOSE).count() != 1 {
+            return Err("エディタのパスを特定できません".into());
+        }
+        return Ok(normalize(&p, t.distro.as_deref()).is_some_and(|n| n.key == t.key));
+    }
+    if e.root_name.eq_ignore_ascii_case(&t.name) {
+        return Err("同名のエディタがあります。Ctrl+クリックでタイトルにパスを追加してください".into());
+    }
+    Ok(false)
+}
 
 #[cfg(not(windows))]
 pub fn editors_without_marker() -> Vec<&'static str> {
@@ -144,10 +166,59 @@ mod win {
         s.encode_utf16().chain([0]).collect()
     }
 
+    use std::path::{Path, PathBuf};
+
+    fn launch(file: &str, folder: Option<&Path>) -> Result<(), String> {
+        let file = wide(file);
+        let args = folder.map(|p| wide(&format!("\"{}\"", p.display())));
+        let result = unsafe {
+            ShellExecuteW(std::ptr::null_mut(), wide("open").as_ptr(), file.as_ptr(),
+                args.as_ref().map_or(std::ptr::null(), |a| a.as_ptr()), std::ptr::null(), SW_SHOWNORMAL)
+        };
+        if result as usize > 32 { Ok(()) } else { Err("アプリを開けませんでした".into()) }
+    }
+
+    pub fn browser(url: &str) -> Result<(), String> { launch(url, None) }
+
+    fn installed(paths: &[(&str, &str)], folder: &Path) -> Result<(), String> {
+        let exe = paths.iter().filter_map(|(base, name)| {
+            Some(PathBuf::from(std::env::var_os(base)?).join(name))
+        }).find(|p| p.is_absolute() && p.is_file()).ok_or("アプリのインストール先が見つかりません")?;
+        launch(exe.to_str().ok_or("アプリのパスが不正です")?, Some(folder))
+    }
+
+    pub fn fork(folder: &Path) -> Result<(), String> {
+        installed(&[("LOCALAPPDATA", r"Fork\current\Fork.exe"), ("LOCALAPPDATA", r"Fork\Fork.exe"),
+            ("ProgramFiles", r"Fork\Fork.exe")], folder)
+    }
+
+    pub fn editor(t: &Target, cursor: bool) -> Result<(), String> {
+        let procs = processes();
+        if procs.is_empty() { return Err("エディタの実行状態を確認できません".into()); }
+        let mut found = None;
+        for w in top_windows().into_iter().filter(|w| w.class == EDITOR_CLASS) {
+            let Some(proc) = procs.get(&w.pid) else { continue };
+            if super::exact_editor(&w.title, &proc.exe, t)? && found.replace(w.hwnd).is_some() {
+                return Err("このプロジェクトを開いたエディタが複数あります".into());
+            }
+        }
+        if let Some(hwnd) = found {
+            unsafe {
+                activate(hwnd);
+                if GetForegroundWindow() != hwnd { return Err("エディタを前面にできませんでした".into()); }
+            }
+            return Ok(());
+        }
+        let paths = if cursor {
+            [("LOCALAPPDATA", r"Programs\cursor\Cursor.exe"), ("ProgramFiles", r"Cursor\Cursor.exe")]
+        } else {
+            [("LOCALAPPDATA", r"Programs\Microsoft VS Code\Code.exe"), ("ProgramFiles", r"Microsoft VS Code\Code.exe")]
+        };
+        installed(&paths, Path::new(&t.path))
+    }
+
     pub fn reveal_project(t: &Target) -> Result<(), String> {
-        let (op, file) = (wide("open"), wide(&t.path));
-        let r = unsafe { ShellExecuteW(std::ptr::null_mut(), op.as_ptr(), file.as_ptr(), std::ptr::null(), std::ptr::null(), SW_SHOWNORMAL) };
-        if r as usize > 32 { Ok(()) } else { Err("フォルダを開けませんでした".into()) }
+        launch(&t.path, None)
     }
 
     /// Brings every matching window to the front. Returns how many were found.
@@ -332,6 +403,19 @@ mod tests {
     fn wsl(distro: &str, path: &str) -> Target {
         let n = normalize(path, Some(distro)).unwrap();
         Target { key: n.key, name: n.name, distro: Some(distro.into()), path: path.into() }
+    }
+
+    #[test]
+    fn menu_requires_editor_process_and_exact_root() {
+        let t = win(r"D:\work\repo");
+        let title = r"repo ⟨d:\work\repo⟩ - Visual Studio Code";
+        assert!(exact_editor(title, "code.exe", &t).unwrap());
+        assert!(exact_editor(r"repo ⟨D:\work\repo⟩ - Cursor", "cursor.exe", &t).unwrap());
+        assert!(!exact_editor(title, "chrome.exe", &t).unwrap());
+        assert!(exact_editor("repo - Cursor", "cursor.exe", &t).is_err());
+        for path in [r"D:\work", r"D:\other\repo", r"D:\work\repo\src"] {
+            assert!(!exact_editor(&format!("repo ⟨{path}⟩ - Cursor"), "cursor.exe", &t).unwrap());
+        }
     }
 
     #[test]

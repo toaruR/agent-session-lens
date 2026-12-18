@@ -318,7 +318,7 @@ fn open_target(state: &Shared, key: &str) -> Result<open::Target, String> {
         .strip_prefix("wsl:")
         .and_then(|rest| rest.split_once(':'))
     {
-        let path = format!(r"\wsl.localhost\{}{}", distro, linux.replace('/', r"\"));
+        let path = format!(r"\\wsl.localhost\{}{}", distro, linux.replace('/', r"\"));
         return Ok(open::Target {
             distro: Some(distro.to_string()),
             key: p.key.clone(),
@@ -340,6 +340,13 @@ fn open_target(state: &Shared, key: &str) -> Result<open::Target, String> {
         distro: None,
         path,
     })
+}
+
+#[tauri::command]
+pub async fn project_action(state: tauri::State<'_, Shared>, key: String, action: crate::actions::Action) -> Result<String, String> {
+    let target = open_target(&state, &key)?;
+    tauri::async_runtime::spawn_blocking(move || crate::actions::run(target, action))
+        .await.map_err(|_| "プロジェクト操作に失敗しました")?
 }
 
 #[tauri::command]

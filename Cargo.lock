@@ -10,7 +10,7 @@ checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
 name = "agent-session-lens"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "chrono",
  "lens-core",
@@ -2091,7 +2091,7 @@ checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
 
 [[package]]
 name = "lens-core"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -2114,7 +2114,7 @@ dependencies = [
 
 [[package]]
 name = "lens-wsl-helper"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "chrono",
  "jsonschema",

@@ -22,6 +22,15 @@ Screenshots use sample data.
 
 ## Project list actions
 
+Right-click a row to use these actions. Settings in the menu remembers your editor and Git preferences on this device.
+
+- **Editor** focuses the VS Code or Cursor window whose title contains the exact `⟨${rootPath}⟩`. If none matches, Lens opens the configured editor (VS Code by default). Multiple matches or a matching name without a path block the action.
+- **Folder** opens the project in Explorer.
+- **Docker** uses the root `docker-compose.yml`, falling back to a single match in immediate subfolders. It stops the stack if any service is running, otherwise it starts it without recreating existing containers. Use this only with trusted projects.
+- **Git** opens the push destination in your browser by default. Choose Fork to open the local repository tab. Neither action pushes changes.
+
+Docker and Git actions support local Windows projects. The existing shortcuts are also available.
+
 - Click: show session details.
 - Shift+click: open the project folder in Explorer.
 - Ctrl+click: bring windows working on the project to the front.

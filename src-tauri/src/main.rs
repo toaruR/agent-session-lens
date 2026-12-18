@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod actions;
 mod commands;
 mod ingest;
 mod open;
@@ -71,6 +72,7 @@ fn main() {
             set_distro_enabled,
             set_source_root,
             reveal_project,
+            commands::project_action,
             focus_project,
             editors_without_title_path,
             install_title_path,

@@ -180,10 +180,11 @@ function ProjectRow({ p, selected, onSelect, now }: { p: ProjectActivity; select
   const when = p.updating ? updatingLabel(true, p.updatingConfidence) : age === null ? "—" : relativeTime(age, p.lastUpdatedSource);
   return (
     <tr
+      data-project-key={p.key}
       onClick={(e) => onSelect(p.key, e)}
       // Keep Shift/Ctrl+click from selecting text.
       onMouseDown={(e) => { if (e.shiftKey || e.ctrlKey) e.preventDefault(); }}
-      title="Shift+クリックでフォルダを開く / Ctrl+クリックで開いているエディタ・エージェントを前面に"
+      title="右クリックでプロジェクト操作 / Shift+クリックでフォルダを開く / Ctrl+クリックで開いているエディタ・エージェントを前面に"
       className={`cursor-pointer border-t border-zinc-200 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-800/50 ${selected ? "bg-sky-50 dark:bg-sky-950/30" : ""}`}
     >
       <td className="py-1 pr-2 [overflow-wrap:anywhere] min-[900px]:py-2">
